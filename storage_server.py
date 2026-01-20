@@ -9,7 +9,8 @@ app = Flask(__name__)
 CORS(app)
 
 # Base directory for persistent storage
-BASE_DIR = Path("/volume/rhgit/leafscan/storage")
+BASE_DIR = Path("/volume/rhgit/leafscan/storage") # DATA NODE
+# BASE_DIR = Path("/home/icicle/Server-Permanent/rhgit/test/rhgit/leafscan/storage") # LOCAL SERVER
 BASE_DIR.mkdir(parents=True, exist_ok=True)
 
 @app.route("/ping")
