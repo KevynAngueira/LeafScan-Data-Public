@@ -6,7 +6,7 @@ import time
 import os
 from pathlib import Path
 
-DB_PATH = Path("./software/leafscan/artifact_index.sqlite")
+DB_PATH = Path("/volume/leafscan/artifact_index.sqlite")
 
 _lock = threading.Lock()
 _conn = None

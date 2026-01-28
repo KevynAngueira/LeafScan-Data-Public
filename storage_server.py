@@ -9,8 +9,8 @@ from Scripts.ArtifactIndex import get_artifact_index, reset_sqlite
 app = Flask(__name__)
 CORS(app)
 
-#BASE_DIR = Path("/software/leafscan")  # CephFS mount
-BASE_DIR = Path("./software/leafscan")  # Local mount
+BASE_DIR = Path("/volume/rhgit/leafscan")  # CephFS mount
+#BASE_DIR = Path("./software/leafscan")  # Local mount
 OBJECTS_DIR = BASE_DIR / "objects"
 OBJECTS_DIR.mkdir(parents=True, exist_ok=True)
 
