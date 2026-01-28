@@ -1,9 +1,10 @@
+import shutil, hashlib, json, time
 from flask import Flask, request, jsonify, send_file, abort
 from flask_cors import CORS
 from pathlib import Path
-import shutil
-import hashlib
-import json
+
+from Scripts.ComputeChecksum import compute_data_checksum
+from Scripts.ArtifactIndex import get_artifact_index, reset_sqlite
 
 app = Flask(__name__)
 CORS(app)
@@ -57,6 +58,7 @@ def reset_storage():
     try:
         shutil.rmtree(OBJECTS_DIR)
         OBJECTS_DIR.mkdir(parents=True, exist_ok=True)
+        reset_sqlite()
         return jsonify({"status": "ok", "message": "Permanent storage cleared"})
     except Exception as e:
         return jsonify({"status": "error", "message": str(e)}), 500
@@ -79,7 +81,90 @@ def exists_object():
 
     store_checksum = sha256_file(path)
     return {"exists": (store_checksum == checksum), "checksum": store_checksum}
-        
+
+@app.route("/upload", methods=["POST"])
+def upload_object():
+    entry_id = request.headers.get("X-Video-ID")
+    artifact = request.headers.get("X-Artifact")
+    ext = request.headers.get("X-ext")
+
+    if not entry_id or not artifact or not ext:
+        abort(400, "Missing required headers")
+
+    artifact_root = OBJECTS_DIR / _hash_prefix(entry_id) / entry_id / artifact
+    artifact_root.mkdir(parents=True, exist_ok=True)
+
+    tmp_path = artifact_root / "incoming.tmp"
+
+    full_hasher = hashlib.sha256()
+    raw_bytes = bytearray()
+
+    # 1️⃣ Stream upload + checksum
+    with open(tmp_path, "wb") as f:
+        for chunk in request.stream:
+            if not chunk:
+                continue
+            f.write(chunk)
+            full_hasher.update(chunk)
+            raw_bytes.extend(chunk)
+
+    full_checksum = full_hasher.hexdigest()
+
+    # 2️⃣ Compute data-only checksum
+    if ext == "json":
+        data_checksum = compute_data_checksum(bytes(raw_bytes))
+    else:
+        data_checksum = full_checksum
+
+    index = get_artifact_index()
+    key = (entry_id, artifact)
+    existing = index.get_latest(key)
+
+    # 3️⃣ Version decision
+    if existing and existing["data_checksum"] == data_checksum:
+        # No semantic change
+        tmp_path.unlink(missing_ok=True)
+
+        return {
+            "status": "ignored",
+            "checksum": full_checksum,
+            "version": existing["latest_version"]
+        }, 200
+
+    # 4️⃣ New version
+    new_version = 1 if not existing else existing["latest_version"] + 1
+    final_path = artifact_root / f"v{new_version}.{ext}"
+    latest_path = artifact_root / f"latest.{ext}"
+    tmp_path.rename(final_path)
+
+    shutil.copyfile(final_path, latest_path)
+
+    # 5️⃣ Update index
+    index.update_latest(
+        entry_id=entry_id,
+        artifact=artifact,
+        version=new_version,
+        full_checksum=full_checksum,
+        data_checksum=data_checksum,
+        artifact_dir=str(artifact_root),
+        received_at=time.time(),
+    )
+
+    print("📦 Artifact index snapshot:")
+    for row in index.dump_all():
+        print(row)
+
+    return {
+        "status": "stored",
+        "checksum": full_checksum,
+        "version": new_version
+    }, 201
+
+
+
+
+
+'''
 @app.route("/upload", methods=["POST"])
 def upload_object():
     """
@@ -168,28 +253,8 @@ def upload_object():
 
     else:
         return {"status": "error", "message": f"Unsupported extension {ext}"}, 400
-
 '''
-@app.route("/upload", methods=["POST"])
-def upload_object():
-    video_id = request.headers.get("X-Video-ID")
-    artifact = request.headers.get("X-Artifact")
-    version = request.headers.get("X-Version")
-    ext = request.headers.get("X-Ext")
 
-    path = object_path(video_id, artifact, version, ext)
-    path.parent.mkdir(parents=True, exist_ok=True)
-
-    h = hashlib.sha256()
-    with open(path, "wb") as f:
-        for chunk in request.stream:
-            if chunk:
-                f.write(chunk)
-                h.update(chunk)
-
-    store_checksum = h.hexdigest()
-    return {"status": "ok", "checksum": store_checksum}, 201
-'''
 
 @app.route("/download", methods=["GET"])
 def download_object():
