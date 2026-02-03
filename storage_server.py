@@ -160,10 +160,6 @@ def upload_object():
         "version": new_version
     }, 201
 
-
-
-
-
 '''
 @app.route("/upload", methods=["POST"])
 def upload_object():
