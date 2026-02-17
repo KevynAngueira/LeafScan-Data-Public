@@ -1,4 +1,5 @@
-import shutil, hashlib, time
+import os, json, csv, time
+import shutil, hashlib
 from flask import Flask, request, jsonify, send_file, abort
 from flask_cors import CORS
 from pathlib import Path
@@ -6,6 +7,8 @@ from pathlib import Path
 from Scripts.ComputeChecksum import compute_data_checksum
 from Scripts.ArtifactIndex import get_artifact_index, reset_sqlite
 from Scripts.Configs import OBJECTS_DIR
+
+from tempfile import NamedTemporaryFile
 
 app = Flask(__name__)
 CORS(app)
@@ -41,6 +44,12 @@ def sha256_file(path: Path, chunk_size=1024 * 1024) -> str:
         for chunk in iter(lambda: f.read(chunk_size), b""):
             h.update(chunk)
     return h.hexdigest()
+
+def load_json(path: Path):
+    if not path.exists():
+        return None
+    with open(path, "r") as f:
+        return json.load(f)
 
 @app.route("/ping")
 def ping():
@@ -192,6 +201,82 @@ def download_inference_object():
 
     return send_file(matches[0].resolve(), as_attachment=True)
 
+
+@app.route("/download/results", methods=["GET"])
+def download_results():
+
+    temp_file = NamedTemporaryFile(mode="w", delete=False, newline="", suffix=".csv")
+    writer = csv.writer(temp_file)
+
+    writer.writerow([
+        "field_id",
+        "field_name",
+        "plant_id",
+        "plant_name",
+        "leaf_id",
+        "status",
+        "original_area",
+        "simulated_area",
+        "defoliation",
+        "last_updated"
+    ])
+
+    # Instead of shard scanning — iterate known field shards
+    field_root = OBJECTS_DIR / "field"
+
+    for prefix_dir in field_root.iterdir():
+        if not prefix_dir.is_dir():
+            continue
+
+        for field_dir in prefix_dir.iterdir():
+            field_id = field_dir.name
+
+            field_manifest_path = _latest_path("field", field_id, "manifest").with_suffix(".json")
+            field_manifest = load_json(field_manifest_path)
+            if not field_manifest:
+                continue
+
+            field_name = field_manifest.get("name")
+            plant_ids = field_manifest.get("plants", [])
+
+            for plant_id in plant_ids:
+
+                plant_manifest_path = _latest_path("plant", plant_id, "manifest").with_suffix(".json")
+                plant_manifest = load_json(plant_manifest_path)
+                if not plant_manifest:
+                    continue
+
+                plant_name = plant_manifest.get("name")
+                leaf_ids = plant_manifest.get("leaves", [])
+
+                for leaf_id in leaf_ids:
+
+                    defol_path = _latest_path("leaf", leaf_id, "defoliation").with_suffix(".json")
+                    defol_json = load_json(defol_path)
+                    if not defol_json:
+                        continue
+
+                    writer.writerow([
+                        field_id,
+                        field_name,
+                        plant_id,
+                        plant_name,
+                        leaf_id,
+                        defol_json.get("status"),
+                        defol_json.get("params", {}).get("original_area"),
+                        defol_json.get("params", {}).get("simulated_area"),
+                        defol_json.get("results", {}).get("defoliation"),
+                        defol_json.get("last_updated")
+                    ])
+
+    temp_file.close()
+
+    return send_file(
+        temp_file.name,
+        as_attachment=True,
+        download_name="leafscan_results.csv",
+        mimetype="text/csv"
+    )
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000, debug=True)
