@@ -1,23 +1,20 @@
 # storage/artifact_index.py
 
+import os, time, threading
 import sqlite3
-import threading
-import time
-import os
-from pathlib import Path
 
-ARTIFACT_PATH = Path("/volume/rhgit/leafscan")
-DB_PATH = ARTIFACT_PATH / "artifact_index.sqlite"
+from Scripts.Configs import BASE_DIR
+
+DB_PATH = BASE_DIR / "artifact_index.sqlite"
 
 _lock = threading.Lock()
 _conn = None
-
 
 def get_artifact_index():
     global _conn
     with _lock:
         if _conn is None:
-            ARTIFACT_PATH.mkdir(parents=True, exist_ok=True)
+            BASE_DIR.mkdir(parents=True, exist_ok=True)
             _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
             _conn.row_factory = sqlite3.Row
             _init_schema(_conn)
@@ -39,6 +36,7 @@ def reset_sqlite():
 def _init_schema(conn):
     conn.execute("""
         CREATE TABLE IF NOT EXISTS artifacts (
+            level TEXT NOT NULL,
             entry_id TEXT NOT NULL,
             artifact TEXT NOT NULL,
             latest_version INTEGER NOT NULL,
@@ -62,10 +60,10 @@ class ArtifactIndex:
     # -------------------------
 
     def get_latest(self, key):
-        entry_id, artifact = key
+        level, entry_id, artifact = key
         cur = self.conn.execute(
-            "SELECT * FROM artifacts WHERE entry_id=? AND artifact=?",
-            (entry_id, artifact),
+            "SELECT * FROM artifacts WHERE level=? AND entry_id=? AND artifact=?",
+            (level, entry_id, artifact),
         )
         row = cur.fetchone()
         return dict(row) if row else None
@@ -76,6 +74,7 @@ class ArtifactIndex:
 
     def update_latest(
         self,
+        level: str,
         entry_id: str,
         artifact: str,
         version: int,
@@ -90,6 +89,7 @@ class ArtifactIndex:
         with self.conn:
             self.conn.execute("""
                 INSERT INTO artifacts (
+                    level,
                     entry_id,
                     artifact,
                     latest_version,
@@ -99,7 +99,7 @@ class ArtifactIndex:
                     received_at,
                     artifact_dir
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(entry_id, artifact)
                 DO UPDATE SET
                     latest_version=excluded.latest_version,
@@ -109,6 +109,7 @@ class ArtifactIndex:
                     received_at=excluded.received_at,
                     artifact_dir=excluded.artifact_dir
             """, (
+                level,
                 entry_id,
                 artifact,
                 version,
@@ -122,7 +123,7 @@ class ArtifactIndex:
     def dump_all(self, limit: int = 50):
         """Return recent index rows for debugging."""
         cur = self.conn.execute("""
-            SELECT entry_id, artifact, latest_version, data_checksum, received_at
+            SELECT level, entry_id, artifact, latest_version, data_checksum, received_at
             FROM artifacts
             ORDER BY received_at DESC
             LIMIT ?
