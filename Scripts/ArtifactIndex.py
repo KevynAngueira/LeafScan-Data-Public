@@ -6,7 +6,8 @@ import time
 import os
 from pathlib import Path
 
-DB_PATH = Path("/volume/rhgit/leafscan/artifact_index.sqlite")
+ARTIFACT_PATH = Path("/volume/rhgit/leafscan")
+DB_PATH = ARTIFACT_PATH / "artifact_index.sqlite"
 
 _lock = threading.Lock()
 _conn = None
@@ -16,6 +17,7 @@ def get_artifact_index():
     global _conn
     with _lock:
         if _conn is None:
+            ARTIFACT_PATH.mkdir(parents=True, exist_ok=True)
             _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
             _conn.row_factory = sqlite3.Row
             _init_schema(_conn)
