@@ -20,7 +20,7 @@ COPY storage_server.py .
 COPY Scripts ./Scripts
 
 # Expose Flask port
-EXPOSE 5000
+EXPOSE 8000
 
 # Run server
 CMD ["python", "storage_server.py"]

@@ -1,6 +1,6 @@
 from pathlib import Path
 
-BASE_DIR = Path("/volume/rhgit/leafscan")  # CephFS mount
+BASE_DIR = Path("/volume/leafscan")  # CephFS mount
 #BASE_DIR = Path("./software/leafscan")  # Local mount
 OBJECTS_DIR = BASE_DIR / "objects"
 
