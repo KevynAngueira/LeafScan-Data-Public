@@ -3,35 +3,75 @@
 import os, time, threading
 import sqlite3
 
-from Scripts.Configs import BASE_DIR
-
-DB_PATH = BASE_DIR / "artifact_index.sqlite"
+from core.storage_context import get_storage_env
+from core.PathConfig import PROD_DIR, DEV_DIR
 
 _lock = threading.Lock()
-_conn = None
+_connections: dict[str, sqlite3.Connection] = {}
+_indexes: dict[str, "ArtifactIndex"] = {}
+
+def _isProd(key:str="prod") -> bool:
+    return True if key == "prod" else False
+
+def _store_base(key:str="prod"):
+    return PROD_DIR if _isProd(key) else DEV_DIR
+
+def _db_path(key:str="prod"):
+    base = _store_base(key)
+    return base / "artifact_index.sqlite"
 
 def get_artifact_index():
-    global _conn
+    store = get_storage_env()
+
     with _lock:
-        if _conn is None:
-            BASE_DIR.mkdir(parents=True, exist_ok=True)
-            _conn = sqlite3.connect(DB_PATH, check_same_thread=False)
-            _conn.row_factory = sqlite3.Row
-            _init_schema(_conn)
-        return ArtifactIndex(_conn)
+        if store in _indexes:
+            return _indexes[store]
+
+        base_dir = _store_base(store)
+        db_path = _db_path(store)
+
+        base_dir.mkdir(parents=True, exist_ok=True)
+
+        conn = sqlite3.connect(
+            db_path,
+            check_same_thread=False
+        )
+        conn.row_factory = sqlite3.Row
+
+        _init_schema(conn)
+
+        index = ArtifactIndex(conn)
+
+        _connections[store] = conn
+        _indexes[store] = index
+
+        return index
 
 def reset_sqlite():
-    global _conn
-    with _lock:
-        if _conn is not None:
-            _conn.close()
-            _conn = None
+    """
+    Reset a store's SQLite database.
 
-        if os.path.exists(DB_PATH):
-            os.remove(DB_PATH)
-            print("SQLite database removed.")
+    Default = dev store only.
+    """
+    store = get_storage_env()
+    db_path = _db_path(store)
+
+    with _lock:
+
+        # Close connection if open
+        conn = _connections.pop(store, None)
+        if conn:
+            conn.close()
+
+        # Remove cached index
+        _indexes.pop(store, None)
+
+        # Delete DB file
+        if db_path.exists():
+            db_path.unlink()
+            print(f"{store.upper()} SQLite database removed.")
         else:
-            print("No database file found to remove.")
+            print(f"No {store} database file found.")
 
 def _init_schema(conn):
     conn.execute("""

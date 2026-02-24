@@ -1,25 +1,33 @@
-import os, json, csv, time
+import json, csv, time
 import shutil, hashlib
 from flask import Flask, request, jsonify, send_file, abort
 from flask_cors import CORS
 from pathlib import Path
 
-from Scripts.ComputeChecksum import compute_data_checksum
-from Scripts.ArtifactIndex import get_artifact_index, reset_sqlite
-from Scripts.Configs import OBJECTS_DIR
+from core.middleware.storage_context import storage_context_middleware
+from core.storage_context import is_dev_request
+from core.ComputeChecksum import compute_data_checksum
+from core.ArtifactIndex import get_artifact_index, reset_sqlite
+from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR
 
 from tempfile import NamedTemporaryFile
 
 app = Flask(__name__)
 CORS(app)
+app.before_request(storage_context_middleware)
 
 def _hash_prefix(key: str) -> str:
     return hashlib.sha1(key.encode()).hexdigest()[:2]
 
+def get_objects_dir():
+    base = DEV_DIR if is_dev_request() else PROD_DIR
+    return base / OBJECTS_SUBDIR
+
 def _base_path(level: str, entry_id: str, artifact: str):
+    objects_dir = get_objects_dir()
     prefix = _hash_prefix(entry_id)
     return (
-        OBJECTS_DIR
+        objects_dir
         / level
         / prefix
         / entry_id
@@ -62,9 +70,16 @@ def reset_storage():
     ⚠️ TESTING ONLY — Deletes all stored artifacts.
     Disabled in production.
     """
+    if not is_dev_request():
+        return jsonify({
+            "status": "error",
+            "message": "Reset allowed only for dev store"
+        }), 403
+
     try:
-        shutil.rmtree(OBJECTS_DIR)
-        OBJECTS_DIR.mkdir(parents=True, exist_ok=True)
+        objects_dir = get_objects_dir()
+        shutil.rmtree(objects_dir)
+        objects_dir.mkdir(parents=True, exist_ok=True)
         reset_sqlite()
         return jsonify({"status": "ok", "message": "Permanent storage cleared"})
     except Exception as e:
@@ -222,7 +237,7 @@ def download_results():
     ])
 
     # Instead of shard scanning — iterate known field shards
-    field_root = OBJECTS_DIR / "field"
+    field_root = get_objects_dir() / "field"
 
     for prefix_dir in field_root.iterdir():
         if not prefix_dir.is_dir():
