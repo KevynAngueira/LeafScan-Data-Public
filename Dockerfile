@@ -14,9 +14,9 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy application code
-COPY storage_server.py .
+COPY LeafScanStorage .
 
-WORKDIR /app/storage_server/rhgit/LeafScanStorage
+WORKDIR /app/rhgit/LeafScanStorage
 
 # Expose Flask port
 EXPOSE 8000
