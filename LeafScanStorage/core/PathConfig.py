@@ -1,7 +1,7 @@
 from pathlib import Path
 
 BASE_DIR = Path("/volume/leafscan")  # CephFS mount
-#BASE_DIR = Path("./software/leafscan")  # Local mount
+#BASE_DIR = Path("./tmp/leafscan")  # Local mount
 
 PROD_DIR = BASE_DIR / "prod"
 DEV_DIR = BASE_DIR / "dev"

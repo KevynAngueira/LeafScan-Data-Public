@@ -4,8 +4,8 @@ from flask import Flask, request, jsonify, send_file, abort
 from flask_cors import CORS
 from pathlib import Path
 
-from core.middleware.storage_context import storage_context_middleware
-from core.storage_context import is_dev_request
+from core.middleware.leaf_context import storage_context_middleware
+from core.leaf_context import is_dev_request
 from core.ComputeChecksum import compute_data_checksum
 from core.ArtifactIndex import get_artifact_index, reset_sqlite
 from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR
