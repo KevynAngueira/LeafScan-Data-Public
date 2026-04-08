@@ -293,39 +293,23 @@ def download_results():
         mimetype="text/csv"
     )
 
-@app.route("/healthy/image", methods=["GET"])
-def get_healthy_image():
-    """
-    Serve a healthy reconstruction image by leaf_id.
-
-    Example:
-    /healthy/image?leaf_id=006
-    → /volume/HealthyDataset/006.jpg
-    """
-    LEAF_ID_PATTERN = re.compile(r"^\d{3}$")
+@app.route("/healthy/image", methods=["GET", "HEAD"])
+def serve_healthy_image():
     leaf_id = request.args.get("leaf_id")
+    if not leaf_id or not leaf_id.isdigit():  # allow any numeric ID
+        abort(400, "Missing or invalid leaf_id")
 
-    if not leaf_id:
-        abort(400, "Missing leaf_id")
+    # safe path join to prevent traversal
+    safe_leaf_id = Path(leaf_id).name
+    path = HEALTHY_DATASET_DIR / f"{safe_leaf_id}.jpg"
 
-    # 🚨 Strict validation (prevents traversal entirely)
-    if not LEAF_ID_PATTERN.match(leaf_id):
-        abort(400, "Invalid leaf_id format")
-
-    file_path = (HEALTHY_DATASET_DIR / f"{leaf_id}.jpg").resolve()
-
-    # 🚨 Extra safety: ensure still inside dataset root
-    if not str(file_path).startswith(str(HEALTHY_DATASET_DIR.resolve())):
-        abort(403, "Invalid path resolution")
-
-    if not file_path.exists():
-        abort(404, f"Leaf {leaf_id} not found")
-
-    return send_file(
-        file_path,
-        as_attachment=False,
-        conditional=True
-    )
+    if not path.exists():
+        abort(404)
+    
+    if request.method == "HEAD":
+        return "", 200
+    
+    return send_file(path.resolve(), mimetype="image/jpeg")
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000, debug=True)
