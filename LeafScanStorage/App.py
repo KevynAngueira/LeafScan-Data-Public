@@ -309,6 +309,10 @@ def get_healthy_image():
 
     file_path = (HEALTHY_DATASET_DIR / f"{leaf_id}.jpg").resolve()
 
+    print("Checking file path:", file_path)
+    print("Dataset root:", HEALTHY_DATASET_DIR.resolve())
+    print("Exists?", file_path.exists())
+
     # 🚨 Extra safety: ensure still inside dataset root
     if not str(file_path).startswith(str(HEALTHY_DATASET_DIR.resolve())):
         abort(403, "Invalid path resolution")
