@@ -328,37 +328,31 @@ def get_healthy_image():
 
 @app.route("/serve_healthy/meta", methods=["GET"])
 def get_healthy_meta_batch():
-    """
-    Return metadata (area) for multiple healthy leaves.
-
-    Example:
-    /serve_healthy/meta?leaf_ids=001,002,006
-    """
-
+    
+    GEOM_CSV_PATH = HEALTHY_DATASET_DIR / "geom.csv"
+    
     leaf_ids_param = request.args.get("leaf_ids")
 
     if not leaf_ids_param:
         abort(400, "Missing leaf_ids")
 
-    # Parse and validate
-    leaf_ids = [lid.strip() for lid in leaf_ids_param.split(",") if lid.strip().isdigit()]
-
-    if not leaf_ids:
-        abort(400, "No valid leaf_ids provided")
+    # Convert to integers (since these are row indices)
+    try:
+        leaf_ids = [int(lid.strip()) for lid in leaf_ids_param.split(",")]
+    except ValueError:
+        abort(400, "Invalid leaf_ids format")
 
     results = {}
 
-    # 🔍 Scan CSV once
-    with open(HEALTHY_DATASET_DIR, newline="") as csvfile:
-        reader = csv.DictReader(csvfile)
+    with open(GEOM_CSV_PATH, newline="") as csvfile:
+        reader = list(csv.DictReader(csvfile))  # load once
 
-        for row in reader:
-            for leaf_id in leaf_ids:
-                if row["leaf_id"].startswith(leaf_id):
-                    results[leaf_id] = float(row["area"])
+        for lid in leaf_ids:
+            if 0 <= lid < len(reader):
+                row = reader[lid]
+                results[str(lid)] = float(row["area"])
 
-    # Optionally: enforce all IDs found
-    missing = [lid for lid in leaf_ids if lid not in results]
+    missing = [str(lid) for lid in leaf_ids if str(lid) not in results]
 
     return jsonify({
         "results": results,
