@@ -3,8 +3,6 @@ from pathlib import Path
 BASE_DIR = Path("/volume/leafscan")  # CephFS mount
 #BASE_DIR = Path("./tmp/leafscan")  # Local mount
 
-HEALTHY_DATASET_DIR = Path("/volume/HealthyDataset")
-
 PROD_DIR = BASE_DIR / "prod"
 DEV_DIR = BASE_DIR / "dev"
 
@@ -16,3 +14,6 @@ LEAVES_SUBDIR = f"{OBJECTS_SUBDIR}/leaf"
 
 (PROD_DIR / OBJECTS_SUBDIR).mkdir(parents=True, exist_ok=True)
 (DEV_DIR / OBJECTS_SUBDIR).mkdir(parents=True, exist_ok=True)
+
+HEALTHY_DATASET_DIR = Path("/volume/HealthyDataset")
+RECONSTRUCTIONS_DIR = HEALTHY_DATASET_DIR / "reconstructions"

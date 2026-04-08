@@ -8,7 +8,7 @@ from core.middleware.leaf_context import storage_context_middleware
 from core.leaf_context import is_dev_request
 from core.ComputeChecksum import compute_data_checksum
 from core.ArtifactIndex import get_artifact_index, reset_sqlite
-from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR, HEALTHY_DATASET_DIR
+from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR, HEALTHY_DATASET_DIR, RECONSTRUCTIONS_DIR
 
 from tempfile import NamedTemporaryFile
 
@@ -293,13 +293,13 @@ def download_results():
         mimetype="text/csv"
     )
 
-@app.route("/healthy/image", methods=["GET"])
+@app.route("/serve_healthy/image", methods=["GET"])
 def get_healthy_image():
     """
     Serve a healthy reconstruction image by leaf_id.
 
     Example:
-    /healthy/image?leaf_id=006
+    /serve_healthy?leaf_id=006
     → /volume/HealthyDataset/006.jpg
     """
     leaf_id = request.args.get("leaf_id")
@@ -307,14 +307,14 @@ def get_healthy_image():
     if not leaf_id or not leaf_id.isdigit():
         abort(400, "Missing leaf_id")
 
-    file_path = (HEALTHY_DATASET_DIR / f"{leaf_id}.jpg").resolve()
+    file_path = (RECONSTRUCTIONS_DIR / f"{leaf_id}.jpg").resolve()
 
     print("Checking file path:", file_path)
-    print("Dataset root:", HEALTHY_DATASET_DIR.resolve())
+    print("Dataset root:", RECONSTRUCTIONS_DIR.resolve())
     print("Exists?", file_path.exists())
 
     # 🚨 Extra safety: ensure still inside dataset root
-    if not str(file_path).startswith(str(HEALTHY_DATASET_DIR.resolve())):
+    if not str(file_path).startswith(str(RECONSTRUCTIONS_DIR.resolve())):
         abort(403, "Invalid path resolution")
 
     if not file_path.exists():
@@ -325,6 +325,46 @@ def get_healthy_image():
         as_attachment=False,
         conditional=True
     )
+
+@app.route("/serve_healthy/meta", methods=["GET"])
+def get_healthy_meta_batch():
+    """
+    Return metadata (area) for multiple healthy leaves.
+
+    Example:
+    /serve_healthy/meta?leaf_ids=001,002,006
+    """
+
+    leaf_ids_param = request.args.get("leaf_ids")
+
+    if not leaf_ids_param:
+        abort(400, "Missing leaf_ids")
+
+    # Parse and validate
+    leaf_ids = [lid.strip() for lid in leaf_ids_param.split(",") if lid.strip().isdigit()]
+
+    if not leaf_ids:
+        abort(400, "No valid leaf_ids provided")
+
+    results = {}
+
+    # 🔍 Scan CSV once
+    with open(HEALTHY_DATASET_DIR, newline="") as csvfile:
+        reader = csv.DictReader(csvfile)
+
+        for row in reader:
+            for leaf_id in leaf_ids:
+                if row["leaf_id"].startswith(leaf_id):
+                    results[leaf_id] = float(row["area"])
+
+    # Optionally: enforce all IDs found
+    missing = [lid for lid in leaf_ids if lid not in results]
+
+    return jsonify({
+        "results": results,
+        "missing": missing
+    })
+
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=8000, debug=True)
