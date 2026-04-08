@@ -1,4 +1,4 @@
-import json, csv, time
+import json, csv, time, re
 import shutil, hashlib
 from flask import Flask, request, jsonify, send_file, abort
 from flask_cors import CORS
@@ -8,7 +8,7 @@ from core.middleware.leaf_context import storage_context_middleware
 from core.leaf_context import is_dev_request
 from core.ComputeChecksum import compute_data_checksum
 from core.ArtifactIndex import get_artifact_index, reset_sqlite
-from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR
+from core.PathConfig import PROD_DIR, DEV_DIR, OBJECTS_SUBDIR, HEALTHY_DATASET_DIR
 
 from tempfile import NamedTemporaryFile
 
@@ -291,6 +291,40 @@ def download_results():
         as_attachment=True,
         download_name="leafscan_results.csv",
         mimetype="text/csv"
+    )
+
+@app.route("/healthy/image", methods=["GET"])
+def get_healthy_image():
+    """
+    Serve a healthy reconstruction image by leaf_id.
+
+    Example:
+    /healthy/image?leaf_id=006
+    → /volume/HealthyDataset/006.jpg
+    """
+    LEAF_ID_PATTERN = re.compile(r"^\d{3}$")
+    leaf_id = request.args.get("leaf_id")
+
+    if not leaf_id:
+        abort(400, "Missing leaf_id")
+
+    # 🚨 Strict validation (prevents traversal entirely)
+    if not LEAF_ID_PATTERN.match(leaf_id):
+        abort(400, "Invalid leaf_id format")
+
+    file_path = (HEALTHY_DATASET_DIR / f"{leaf_id}.jpg").resolve()
+
+    # 🚨 Extra safety: ensure still inside dataset root
+    if not str(file_path).startswith(str(HEALTHY_DATASET_DIR.resolve())):
+        abort(403, "Invalid path resolution")
+
+    if not file_path.exists():
+        abort(404, f"Leaf {leaf_id} not found")
+
+    return send_file(
+        file_path,
+        as_attachment=False,
+        conditional=True
     )
 
 if __name__ == "__main__":
