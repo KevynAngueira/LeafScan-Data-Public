@@ -8,7 +8,7 @@ from core.leaf_context import is_dev_request
 from core.ComputeChecksum import compute_data_checksum
 from core.ArtifactIndex import get_artifact_index, reset_sqlite
 
-from utils.storage_helpers import (
+from core.storage_helpers import (
     get_objects_dir,
     base_path,
     object_path,

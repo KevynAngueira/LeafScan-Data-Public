@@ -8,7 +8,7 @@ from core.PathConfig import (
     RECONSTRUCTIONS_DIR
 )
 
-from utils.storage_helpers import (
+from LeafScanStorage.core.storage_helpers import (
     get_objects_dir,
     latest_path,
     load_json
