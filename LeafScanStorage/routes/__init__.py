@@ -1,0 +1,10 @@
+from flask import Blueprint
+from .dataset_routes import dataset_bp
+from .storage_routes import storage_bp
+from .test_routes import test_bp
+
+# routes package
+def register_routes(app):    
+    app.register_blueprint(dataset_bp)
+    app.register_blueprint(storage_bp)
+    app.register_blueprint(test_bp)
