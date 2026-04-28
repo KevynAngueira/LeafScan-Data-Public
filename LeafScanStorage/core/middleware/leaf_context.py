@@ -17,6 +17,10 @@ def storage_context_middleware():
     # Parse config blob
     raw_config = headers.get("X-Config", "{}")
 
+    print("====================== Testing Middleware ======================")
+    print(raw_config)
+    print("====================== Testing Middleware ======================")
+
     try:
         config = json.loads(raw_config)
     except Exception:

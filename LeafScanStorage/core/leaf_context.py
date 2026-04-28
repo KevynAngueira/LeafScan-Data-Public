@@ -9,8 +9,7 @@ def get_storage_env():
     return DEFAULT_ENV
 
 def is_dev_request() -> bool:    
-    #return get_storage_env() == "dev"
-    return True
+    return get_storage_env() == "dev"
 
 def get_is_healthy():
     return getattr(g, "is_healthy", DEFAULT_HEALTH)
