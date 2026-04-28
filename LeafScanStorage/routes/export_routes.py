@@ -1,5 +1,7 @@
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, jsonify, send_file, render_template, request
 from pathlib import Path
+import tempfile
+import shutil
 
 from core.PathConfig import (
     PROD_DIR,
@@ -13,6 +15,10 @@ from services.export_service import rebuild_exports
 
 export_bp = Blueprint("exports", __name__)
 
+
+@export_bp.route("/exports/page", methods=["GET"])
+def export_ui():
+    return render_template("export_ui.html")
 
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
@@ -37,6 +43,61 @@ def prepare_exports():
             "storage_env": storage_env,
             **result
         })
+
+    except Exception as e:
+        return jsonify({
+            "status": "error",
+            "message": str(e)
+        }), 500
+
+
+@export_bp.route("/exports/download", methods=["POST"])
+def export_download():
+    try:
+        storage_env = resolve_export_storage_env()
+        body = request.get_json(silent=True) or {}
+
+        collector_name = body.get("collector_name")
+        last_x_fields = body.get("last_x_fields")
+
+        filters = []
+        filter_params = {}
+
+        if collector_name:
+            filters.append("collector_name")
+            filter_params["collector_name"] = collector_name
+
+        if last_x_fields:
+            filters.append("last_x_fields")
+            filter_params["count"] = int(last_x_fields)
+
+        base_dir = DEV_DIR if storage_env == "dev" else PROD_DIR
+
+        result = rebuild_exports(
+            input_dir=base_dir / OBJECTS_SUBDIR,
+            output_dir=base_dir / "exports",
+            filters=filters,
+            filter_params=filter_params
+        )
+
+        export_dir = base_dir / "exports"
+
+        temp_zip = tempfile.NamedTemporaryFile(
+            suffix=".zip",
+            delete=False
+        )
+
+        shutil.make_archive(
+            temp_zip.name.replace(".zip", ""),
+            "zip",
+            export_dir
+        )
+
+        return send_file(
+            temp_zip.name,
+            as_attachment=True,
+            download_name="leafscan_export.zip"
+        )
 
     except Exception as e:
         return jsonify({

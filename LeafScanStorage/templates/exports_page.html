@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Leaf Export</title>
+</head>
+<body>
+    <h2>Dataset Export</h2>
+
+    <label>Collector Name:</label>
+    <input type="text" id="collectorName">
+
+    <br><br>
+
+    <label>Last X Fields:</label>
+    <input type="number" id="lastXFields">
+
+    <br><br>
+
+    <button onclick="runExport()">
+        Export Dataset
+    </button>
+
+    <p id="status"></p>
+
+    <script>
+        async function runExport() {
+            const collectorName =
+                document.getElementById("collectorName").value;
+
+            const lastXFields =
+                document.getElementById("lastXFields").value;
+
+            document.getElementById("status").innerText =
+                "Preparing export...";
+
+            const response = await fetch(
+                "/exports/download",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type":
+                            "application/json"
+                    },
+                    body: JSON.stringify({
+                        collector_name: collectorName,
+                        last_x_fields: lastXFields
+                    })
+                }
+            );
+
+            if (!response.ok) {
+                document.getElementById("status").innerText =
+                    "Export failed";
+                return;
+            }
+
+            const blob = await response.blob();
+            const url =
+                window.URL.createObjectURL(blob);
+
+            const a =
+                document.createElement("a");
+
+            a.href = url;
+            a.download = "leafscan_export.zip";
+            a.click();
+
+            document.getElementById("status").innerText =
+                "Download started.";
+        }
+    </script>
+</body>
+</html>

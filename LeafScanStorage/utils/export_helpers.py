@@ -1,6 +1,15 @@
 from datetime import datetime
 
 
+def filter_by_collector_name(
+    field_manifests,
+    collector_name
+):
+    return [
+        f for f in field_manifests
+        if f["config"].get("meta", {}).get("collector_name") == collector_name
+    ]
+
 def filter_by_collector(field_manifests, collector_id):
     return [
         f for f in field_manifests
@@ -28,6 +37,11 @@ def filter_last_x_fields(field_manifests, count):
     return sorted_fields[:count]
 
 EXPORT_FILTERS = {
+    "collector_name": {
+        "func": filter_by_collector_name,
+        "params": ["collector_name"]
+    },
+
     "collector_id": {
         "func": filter_by_collector,
         "params": ["collector_id"]
