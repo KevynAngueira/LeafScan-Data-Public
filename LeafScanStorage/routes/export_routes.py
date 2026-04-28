@@ -17,7 +17,6 @@ export_bp = Blueprint("exports", __name__)
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
     try:
-        print("Why?????")
         storage_env = resolve_export_storage_env()
 
         body = request.get_json(silent=True) or {}

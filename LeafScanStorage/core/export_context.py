@@ -28,7 +28,6 @@ def resolve_export_storage_env():
     body = request.get_json(silent=True) or {}
 
     if "storage_env" in body:
-        print("=============== FOUND IN BODY")
         return normalize_env(body["storage_env"])
 
     # -------------------------
@@ -37,7 +36,6 @@ def resolve_export_storage_env():
     query_env = request.args.get("storage_env")
 
     if query_env:
-        print("=============== FOUND IN QUERY")
         return normalize_env(query_env)
 
     # -------------------------
@@ -50,7 +48,6 @@ def resolve_export_storage_env():
             config = json.loads(raw_config)
 
             if "storage_env" in config:
-                print("=============== FOUND IN CONFIG")
                 return normalize_env(
                     config["storage_env"]
                 )
@@ -61,5 +58,4 @@ def resolve_export_storage_env():
     # -------------------------
     # Default
     # -------------------------
-    print("=============== NOT FOUND")
     return DEFAULT_ENV
