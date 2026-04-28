@@ -7,37 +7,34 @@ from core.PathConfig import (
     OBJECTS_SUBDIR
 )
 
-from core.leaf_context import is_dev_request
+from core.export_context import resolve_export_storage_env
 from services.export_service import rebuild_exports
 
 
 export_bp = Blueprint("exports", __name__)
 
 
-def get_objects_dir():
-    base = DEV_DIR if is_dev_request() else PROD_DIR
-    return base / OBJECTS_SUBDIR
-
-
-def get_exports_dir():
-    base = DEV_DIR if is_dev_request() else PROD_DIR
-    return base / "exports"
-
-
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
     try:
-        body = request.get_json(silent=True) or {}
+        storage_env = resolve_export_storage_env()
 
+        body = request.get_json(silent=True) or {}
         filters = body.get("filters", {})
 
+        base_dir = DEV_DIR if storage_env == "dev" else PROD_DIR
+
         result = rebuild_exports(
-            input_dir=get_objects_dir(),
-            output_dir=get_exports_dir(),
+            input_dir=base_dir / OBJECTS_SUBDIR,
+            output_dir=base_dir / "exports",
             filters=filters
         )
 
-        return jsonify(result)
+        return jsonify({
+            "status": "success",
+            "storage_env": storage_env,
+            **result
+        })
 
     except Exception as e:
         return jsonify({
