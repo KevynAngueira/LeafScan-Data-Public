@@ -6,6 +6,9 @@ import csv
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from utils.manifest_helpers import collect_field_manifests
+from utils.export_helpers import apply_export_filters
+
 
 # -----------------------------
 # Helpers
@@ -134,11 +137,15 @@ def export_leaf(
         context["plant_name"],
         leaf_id,
         leaf_index,
+        context.get("device_id"),
+        context.get("collector_id"),
+        context.get("collector_name"),
+        context.get("request_timestamp"),
+        context.get("field_last_updated"),
         copied_paths.get("video"),
         copied_paths.get("defoliation"),
         copied_paths.get("reconstruction"),
     ])
-
 
 def export_plant(
     objects_dir,
@@ -161,6 +168,7 @@ def export_plant(
 
     raw_manifest = load_json(manifest_path)
     manifest, manifest_config = unwrap_manifest(raw_manifest)
+    meta = manifest_config.get("meta", {})
 
 
     plant_name = sanitize_name(
@@ -219,6 +227,7 @@ def export_field(
 
     raw_manifest = load_json(manifest_path)
     manifest, manifest_config = unwrap_manifest(raw_manifest)
+    meta = manifest_config.get("meta", {})
 
     field_name = sanitize_name(
         manifest.get("name", f"field_{field_id}")
@@ -235,7 +244,12 @@ def export_field(
     field_context = context.copy()
     field_context.update({
         "field_id": field_id,
-        "field_name": field_name
+        "field_name": field_name,
+        "device_id": meta.get("device_id"),
+        "collector_id": meta.get("collector_id"),
+        "collector_name": meta.get("collector_name"),
+        "request_timestamp": meta.get("request_timestamp"),
+        "field_last_updated": manifest.get("last_updated")
     })
 
     for plant_id in manifest.get("plants", []):
@@ -253,7 +267,8 @@ def export_field(
 def rebuild_exports(
     input_dir: Path,
     output_dir: Path,
-    filters: dict = None
+    filters=None,
+    filter_params=None
 ):
     """
     input_dir:
@@ -263,11 +278,10 @@ def rebuild_exports(
         final export directory
 
     filters:
-        reserved for future filtering:
-            {
-                "field_ids": [...],
-                "latest_n_fields": 10
-            }
+        list of filter names
+
+    filter_params:
+        dict of params consumed by filters
     """
 
     field_root = input_dir / "field"
@@ -275,8 +289,12 @@ def rebuild_exports(
     if not field_root.exists():
         raise Exception("No field directory found")
 
-    filters = filters or {}
+    filters = filters or []
+    filter_params = filter_params or {}
 
+    # -------------------------
+    # Init Writer
+    # -------------------------
     with TemporaryDirectory() as tmp:
         temp_export_root = Path(tmp)
 
@@ -295,6 +313,11 @@ def rebuild_exports(
             "plant_name",
             "leaf_id",
             "leaf_index",
+            "device_id",
+            "collector_id",
+            "collector_name",
+            "request_timestamp",
+            "field_last_updated",
             "video_path",
             "defoliation_path",
             "reconstruction_path"
@@ -304,28 +327,43 @@ def rebuild_exports(
             "writer": writer
         }
 
-        all_field_ids = []
+        # -------------------------
+        # Collect Field Manifests
+        # -------------------------
+        field_manifests = collect_field_manifests(
+            input_dir
+        )
 
-        for shard_dir in field_root.iterdir():
-            if not shard_dir.is_dir():
-                continue
-
-            for field_dir in shard_dir.iterdir():
-                all_field_ids.append(field_dir.name)
+        if not field_manifests:
+            raise Exception(
+                "No valid field manifests found"
+            )
 
         # -------------------------
-        # Future filtering hook
+        # Apply Registered Filters
         # -------------------------
-        if "field_ids" in filters:
-            allowed = set(filters["field_ids"])
-            all_field_ids = [
-                f for f in all_field_ids
-                if f in allowed
-            ]
+        field_manifests = apply_export_filters(
+            field_manifests=field_manifests,
+            filters=filters,
+            filter_params=filter_params
+        )
 
-        # placeholder for:
-        # latest_n_fields
+        # -------------------------
+        # Extract Final Field IDs
+        # -------------------------
+        all_field_ids = [
+            field["field_id"]
+            for field in field_manifests
+        ]
 
+        if not all_field_ids:
+            raise Exception(
+                "No fields matched export filters"
+            )
+
+        # -------------------------
+        # Export Fields
+        # -------------------------
         for field_id in all_field_ids:
             print(f"Exporting field {field_id}")
 
@@ -338,6 +376,9 @@ def rebuild_exports(
 
         csv_file.close()
 
+        # -------------------------
+        # Atomic Output Swap
+        # -------------------------
         backup_dir = output_dir.with_name(
             output_dir.name + "_old"
         )
@@ -360,5 +401,7 @@ def rebuild_exports(
 
     return {
         "status": "success",
-        "output_dir": str(output_dir)
+        "output_dir": str(output_dir),
+        "exported_field_count": len(all_field_ids),
+        "applied_filters": filters
     }

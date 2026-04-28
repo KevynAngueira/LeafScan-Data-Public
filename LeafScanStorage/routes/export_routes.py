@@ -20,14 +20,16 @@ def prepare_exports():
         storage_env = resolve_export_storage_env()
 
         body = request.get_json(silent=True) or {}
-        filters = body.get("filters", {})
+        filters = body.get("filters", [])
+        filter_params = body.get("filter_params", {})
 
         base_dir = DEV_DIR if storage_env == "dev" else PROD_DIR
 
         result = rebuild_exports(
             input_dir=base_dir / OBJECTS_SUBDIR,
             output_dir=base_dir / "exports",
-            filters=filters
+            filters=filters,
+            filter_params=filter_params
         )
 
         return jsonify({
