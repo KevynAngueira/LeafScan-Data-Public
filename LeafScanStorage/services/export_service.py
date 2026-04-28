@@ -20,6 +20,17 @@ def make_readable(path: Path):
 
     os.chmod(path, 0o755)
 
+def unwrap_manifest(raw: dict):
+    if not raw:
+        return {}, {}
+
+    # New format
+    if "data" in raw and "config" in raw:
+        return raw["data"], raw["config"]
+
+    # Legacy format fallback
+    return raw, {}
+
 def sanitize_name(name: str) -> str:
     name = name.strip()
     name = re.sub(r"[^\w\s-]", "", name)
@@ -148,7 +159,9 @@ def export_plant(
     if not manifest_path:
         return
 
-    manifest = load_json(manifest_path)
+    raw_manifest = load_json(manifest_path)
+    manifest, manifest_config = unwrap_manifest(raw_manifest)
+
 
     plant_name = sanitize_name(
         manifest.get("name", f"plant_{plant_id}")
@@ -204,7 +217,8 @@ def export_field(
     if not manifest_path:
         return
 
-    manifest = load_json(manifest_path)
+    raw_manifest = load_json(manifest_path)
+    manifest, manifest_config = unwrap_manifest(raw_manifest)
 
     field_name = sanitize_name(
         manifest.get("name", f"field_{field_id}")
