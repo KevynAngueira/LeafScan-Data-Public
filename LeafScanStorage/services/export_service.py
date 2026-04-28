@@ -1,3 +1,4 @@
+import os
 import json
 import shutil
 import re
@@ -9,6 +10,16 @@ from tempfile import TemporaryDirectory
 # -----------------------------
 # Helpers
 # -----------------------------
+def make_readable(path: Path):
+    for root, dirs, files in os.walk(path):
+        for d in dirs:
+            os.chmod(Path(root) / d, 0o755)
+
+        for f in files:
+            os.chmod(Path(root) / f, 0o644)
+
+    os.chmod(path, 0o755)
+
 def sanitize_name(name: str) -> str:
     name = name.strip()
     name = re.sub(r"[^\w\s-]", "", name)
@@ -327,6 +338,8 @@ def rebuild_exports(
             str(temp_export_root),
             str(output_dir)
         )
+
+        make_readable(output_dir)
 
         if backup_dir.exists():
             shutil.rmtree(backup_dir)
