@@ -1,6 +1,6 @@
 from flask import g, has_request_context
 
-DEFAULT_ENV = "prod"
+DEFAULT_ENV = "dev"
 DEFAULT_HEALTH = False
 
 def get_storage_env():

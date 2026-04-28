@@ -23,14 +23,14 @@ storage_bp = Blueprint("storage", __name__)
 
 @storage_bp.route("/reset", methods=["POST"])
 def reset_storage():
-    #if not is_dev_request():
-    #    return jsonify({
-    #        "status": "error",
-    #        "message": "Reset allowed only for dev store"
-    #    }), 403
+    if not is_dev_request():
+        return jsonify({
+            "status": "error",
+            "message": "Reset allowed only for dev store"
+        }), 403
 
     try:
-        objects_dir = DEV_DIR / OBJECTS_SUBDIR #get_objects_dir()
+        objects_dir = get_objects_dir()
         shutil.rmtree(objects_dir)
         objects_dir.mkdir(parents=True, exist_ok=True)
 
