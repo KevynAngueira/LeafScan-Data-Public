@@ -18,7 +18,7 @@ export_bp = Blueprint("exports", __name__)
 
 @export_bp.route("/exports/page", methods=["GET"])
 def export_ui():
-    return render_template("export_ui.html")
+    return render_template("export_page.html")
 
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
