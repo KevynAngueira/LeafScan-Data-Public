@@ -8,7 +8,7 @@ def get_storage_env():
         return getattr(g, "storage_env", DEFAULT_ENV)
     return DEFAULT_ENV
 
-def is_dev_request() -> bool:    
+def is_dev_request() -> bool:
     return get_storage_env() == "dev"
 
 def get_is_healthy():
