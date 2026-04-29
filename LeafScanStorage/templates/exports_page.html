@@ -2,72 +2,177 @@
 <html>
 <head>
     <title>Leaf Export</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #e8edf3;
+            margin: 20px;
+        }
+
+        h2 {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            max-width: 500px;
+            margin: auto;
+            background: #ffffff;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.15);
+        }
+
+        .field {
+            margin-bottom: 20px;
+        }
+
+        label {
+            font-weight: bold;
+            display: block;
+            margin-bottom: 6px;
+            color: #444;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #4CAF50;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        button:hover {
+            background: #43a047;
+        }
+
+        button:disabled {
+            background: #9e9e9e;
+            cursor: not-allowed;
+        }
+
+        .status {
+            margin-top: 20px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .chip {
+            display: inline-block;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .chip.blue {
+            background: #bbdefb;
+            color: #0d47a1;
+        }
+
+        .chip.green {
+            background: #c8e6c9;
+            color: #1b5e20;
+        }
+
+        .chip.red {
+            background: #ffcdd2;
+            color: #b71c1c;
+        }
+    </style>
 </head>
+
 <body>
-    <h2>Dataset Export</h2>
 
-    <label>Collector Name:</label>
-    <input type="text" id="collectorName">
+<h2>📦 LeafScan Export</h2>
 
-    <br><br>
+<div class="card">
 
-    <label>Last X Fields:</label>
-    <input type="number" id="lastXFields">
+    <div class="field">
+        <label>Collector Name</label>
+        <input type="text" id="collectorName" placeholder="Optional">
+    </div>
 
-    <br><br>
+    <div class="field">
+        <label>Last X Fields</label>
+        <input type="number" id="lastXFields" placeholder="Optional">
+    </div>
 
-    <button onclick="runExport()">
+    <button id="exportBtn" onclick="runExport()">
         Export Dataset
     </button>
 
-    <p id="status"></p>
+    <div id="status" class="status"></div>
 
-    <script>
-        async function runExport() {
-            const collectorName =
-                document.getElementById("collectorName").value;
+</div>
 
-            const lastXFields =
-                document.getElementById("lastXFields").value;
+<script>
+async function runExport() {
+    const btn = document.getElementById("exportBtn");
+    const status = document.getElementById("status");
 
-            document.getElementById("status").innerText =
-                "Preparing export...";
+    const collectorName = document.getElementById("collectorName").value;
+    const lastXFields = document.getElementById("lastXFields").value;
 
-            const response = await fetch(
-                "/exports/download",
-                {
-                    method: "POST",
-                    headers: {
-                        "Content-Type":
-                            "application/json"
-                    },
-                    body: JSON.stringify({
-                        collector_name: collectorName,
-                        last_x_fields: lastXFields
-                    })
-                }
-            );
+    btn.disabled = true;
+    status.innerHTML = `<span class="chip blue">Preparing export...</span>`;
 
-            if (!response.ok) {
-                document.getElementById("status").innerText =
-                    "Export failed";
-                return;
-            }
+    try {
+        const response = await fetch("/exports/download", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                collector_name: collectorName,
+                last_x_fields: lastXFields
+            })
+        });
 
-            const blob = await response.blob();
-            const url =
-                window.URL.createObjectURL(blob);
-
-            const a =
-                document.createElement("a");
-
-            a.href = url;
-            a.download = "leafscan_export.zip";
-            a.click();
-
-            document.getElementById("status").innerText =
-                "Download started.";
+        if (!response.ok) {
+            throw new Error("Export failed");
         }
-    </script>
+
+        status.innerHTML = `<span class="chip blue">Packaging download...</span>`;
+
+        const blob = await response.blob();
+
+        const url = window.URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "leafscan_export.zip";
+
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+
+        // Give browser a moment to trigger download
+        setTimeout(() => {
+            status.innerHTML = `<span class="chip green">Download ready ✔</span>`;
+            btn.disabled = false;
+        }, 800);
+
+    } catch (err) {
+        status.innerHTML = `<span class="chip red">Export failed ❌</span>`;
+        btn.disabled = false;
+    }
+}
+</script>
+
 </body>
 </html>
