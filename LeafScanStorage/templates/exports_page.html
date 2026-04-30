@@ -189,34 +189,25 @@ async function runExport() {
             throw new Error("Export failed");
         }
 
-        if (exportMode === "full") {
-            status.innerHTML = `<span class="chip blue">Packaging dataset...</span>`;
+        const blob = await response.blob();
 
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
+        const url = window.URL.createObjectURL(blob);
 
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "leafscan_export.zip";
+        const a = document.createElement("a");
+        a.href = url;
 
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
+        a.download = exportMode === "full"
+            ? "leafscan_export.zip"
+            : "leafscan_results.csv";
 
-            setTimeout(() => {
-                status.innerHTML = `<span class="chip green">Download ready ✔</span>`;
-                btn.disabled = false;
-            }, 800);
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
 
-        } else {
-            const data = await response.json();
-
-            status.innerHTML = `<span class="chip green">
-                Index ready ✔ (${data.exported_field_count} fields)
-            </span>`;
-
+        setTimeout(() => {
+            status.innerHTML = `<span class="chip green">Download ready ✔</span>`;
             btn.disabled = false;
-        }
+        }, 800);
 
     } catch (err) {
         status.innerHTML = `<span class="chip red">Export failed ❌</span>`;
