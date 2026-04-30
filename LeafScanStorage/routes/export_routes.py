@@ -59,6 +59,7 @@ def export_download():
 
         collector_name = body.get("collector_name")
         last_x_fields = body.get("last_x_fields")
+        download_mode = body.get("mode", "full")
 
         filters = []
         filter_params = {}
@@ -77,7 +78,8 @@ def export_download():
             input_dir=base_dir / OBJECTS_SUBDIR,
             output_dir=base_dir / "exports",
             filters=filters,
-            filter_params=filter_params
+            filter_params=filter_params,
+            mode=download_mode
         )
 
         export_dir = base_dir / "exports"
