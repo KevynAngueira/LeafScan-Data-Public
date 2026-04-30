@@ -51,60 +51,6 @@ def prepare_exports():
         }), 500
 
 
-@export_bp.route("/exports/download/latest", methods=["GET"])
-def download_latest():
-    try:
-        storage_env = resolve_export_storage_env()
-        mode = request.args.get("mode", "full")
-
-        base_dir = DEV_DIR if storage_env == "dev" else PROD_DIR
-        export_dir =  base_dir / "exports"
-
-        if mode == "index":
-            csv_path = export_dir / mode / "results.csv"
-
-            if not csv_path.exists():
-                # OPTIONAL: rebuild if missing
-                rebuild_exports(
-                    input_dir=base_dir / OBJECTS_SUBDIR,
-                    output_dir=export_dir,
-                    mode="index"
-                )
-
-            return send_file(
-                csv_path,
-                as_attachment=True,
-                download_name="leafscan_results.csv",
-                mimetype="text/csv"
-            )
-
-        else:
-            zip_path = export_dir / mode /  "exports_full.zip"
-
-            if not zip_path.exists():
-                # ✅ Rebuild + regenerate zip
-                rebuild_exports(
-                    input_dir=base_dir / OBJECTS_SUBDIR,
-                    output_dir=export_dir,
-                    mode="full"
-                )
-
-                shutil.make_archive(
-                    str(zip_path).replace(".zip", ""),
-                    "zip",
-                    export_dir / mode
-                )
-
-            return send_file(
-                zip_path,
-                as_attachment=True,
-                download_name="leafscan_export.zip"
-            )
-
-    except Exception as e:
-        return jsonify({"error": str(e)}), 500
-    
-
 @export_bp.route("/exports/download", methods=["POST"])
 def export_download():
     try:
@@ -157,16 +103,19 @@ def export_download():
         # -------------------------
         # ✅ FULL MODE → return ZIP
         # -------------------------
-        zip_path = export_dir / "exports_full.zip"
+        temp_zip = tempfile.NamedTemporaryFile(
+            suffix=".zip",
+            delete=False
+        )
 
         shutil.make_archive(
-             str(zip_path).replace(".zip", ""),
+            temp_zip.name.replace(".zip", ""),
             "zip",
             export_dir
         )
 
         return send_file(
-            zip_path,
+            temp_zip.name,
             as_attachment=True,
             download_name="leafscan_export.zip"
         )
