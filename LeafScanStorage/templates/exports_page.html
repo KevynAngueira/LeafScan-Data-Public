@@ -209,8 +209,6 @@ async function runExport() {
             }, 800);
 
         } else {
-            
-            {/*
             const data = await response.json();
 
             status.innerHTML = `<span class="chip green">
@@ -218,25 +216,6 @@ async function runExport() {
             </span>`;
 
             btn.disabled = false;
-            */}
-
-            status.innerHTML = `<span class="chip blue">Packaging dataset...</span>`;
-
-            const blob = await response.blob();
-            const url = window.URL.createObjectURL(blob);
-
-            const a = document.createElement("a");
-            a.href = url;
-            a.download = "leafscan_export.zip";
-
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-
-            setTimeout(() => {
-                status.innerHTML = `<span class="chip green">Download ready ✔</span>`;
-                btn.disabled = false;
-            }, 800);
         }
 
     } catch (err) {

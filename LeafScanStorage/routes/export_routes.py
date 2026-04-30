@@ -84,6 +84,25 @@ def export_download():
 
         export_dir = base_dir / "exports"
 
+        # -------------------------
+        # ✅ INDEX MODE → return CSV directly
+        # -------------------------
+        if download_mode == "index":
+            csv_path = export_dir / "index" / "leaves.csv"
+
+            if not csv_path.exists():
+                raise Exception("Index CSV not found")
+
+            return send_file(
+                csv_path,
+                as_attachment=True,
+                download_name="leafscan_results.csv",
+                mimetype="text/csv"
+            )
+
+        # -------------------------
+        # ✅ FULL MODE → return ZIP
+        # -------------------------
         temp_zip = tempfile.NamedTemporaryFile(
             suffix=".zip",
             delete=False
