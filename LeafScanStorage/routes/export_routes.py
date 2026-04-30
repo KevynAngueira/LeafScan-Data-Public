@@ -82,13 +82,13 @@ def export_download():
             mode=download_mode
         )
 
-        export_dir = base_dir / "exports"
+        export_dir = base_dir / "exports" / download_mode
 
         # -------------------------
         # ✅ INDEX MODE → return CSV directly
         # -------------------------
         if download_mode == "index":
-            csv_path = export_dir / "index" / "leaves.csv"
+            csv_path = export_dir / "results.csv"
 
             if not csv_path.exists():
                 raise Exception("Index CSV not found")

@@ -176,15 +176,14 @@ def export_leaf(
     if not leaf_dir:
         return
 
-    leaf_export_dir = plant_export_dir / f"Leaf_{leaf_index}"
-    leaf_export_dir.mkdir(parents=True, exist_ok=True)
-
     copied_paths = {}
+    leaf_export_dir = plant_export_dir / f"Leaf_{leaf_index}"
 
     # -------------------------
     # INDEX MODE: no copying
     # -------------------------
     if mode == "full":
+        leaf_export_dir.mkdir(parents=True, exist_ok=True)
         copied_paths = copy_latest_artifacts(leaf_dir, leaf_export_dir)
 
     resolved = resolve_leaf(objects_dir, leaf_dir, copied_paths)
@@ -208,9 +207,9 @@ def export_plant(objects_dir, plant_id, field_export_dir, context, writer, mode)
     plant_name = sanitize_name(manifest.get("name", f"plant_{plant_id}"))
 
     plant_export_dir = field_export_dir / plant_name
-    plant_export_dir.mkdir(parents=True, exist_ok=True)
-
+    
     if mode == "full" and manifest_path:
+        plant_export_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(manifest_path, plant_export_dir / "plant_manifest.json")
 
     context.update({
@@ -246,9 +245,9 @@ def export_field(objects_dir, field_id, export_root, context, writer, mode):
     field_name = sanitize_name(manifest.get("name", f"field_{field_id}"))
 
     field_export_dir = export_root / field_name
-    field_export_dir.mkdir(parents=True, exist_ok=True)
 
     if mode == "full" and manifest_path:
+        field_export_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(manifest_path, field_export_dir / "field_manifest.json")
 
     context.update({
@@ -293,10 +292,10 @@ def rebuild_exports(
     with TemporaryDirectory() as tmp:
         temp_export_root = Path(tmp)
 
-        index_dir = temp_export_root / "index"
+        index_dir = temp_export_root / "index" if mode=="full" else temp_export_root
         index_dir.mkdir(parents=True, exist_ok=True)
 
-        csv_path = index_dir / "leaves.csv"
+        csv_path = index_dir / "results.csv"
         csv_file = open(csv_path, "w", newline="")
         writer = csv.writer(csv_file)
 
@@ -350,6 +349,7 @@ def rebuild_exports(
 
         csv_file.close()
 
+        output_dir = output_dir / mode
         backup_dir = output_dir.with_name(output_dir.name + "_old")
 
         if backup_dir.exists():
