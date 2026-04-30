@@ -52,19 +52,31 @@
         .toggle {
             flex: 1;
             padding: 10px;
+            text-align: center;
             border-radius: 10px;
             border: 2px solid #ccc;
-            text-align: center;
             cursor: pointer;
-            user-select: none;
-            transition: 0.2s;
             font-weight: bold;
+            background: #f5f5f5;
+            transition: all 0.2s ease;
         }
 
         .toggle.active {
             border-color: #4CAF50;
-            background: #e8f5e9;
+            background: #c8e6c9;
             color: #1b5e20;
+        }
+
+        .toggle.blue {
+            border-color: #2196F3;
+            background: #e3f2fd;
+            color: #0d47a1;
+        }
+
+        .toggle.blue.active {
+            border-color: #1976D2;
+            background: #bbdefb;
+            color: #0d47a1;
         }
 
         button {
@@ -103,9 +115,20 @@
             margin-top: 10px;
         }
 
-        .chip.blue { background: #bbdefb; color: #0d47a1; }
-        .chip.green { background: #c8e6c9; color: #1b5e20; }
-        .chip.red { background: #ffcdd2; color: #b71c1c; }
+        .chip.blue {
+            background: #bbdefb;
+            color: #0d47a1;
+        }
+
+        .chip.green {
+            background: #c8e6c9;
+            color: #1b5e20;
+        }
+
+        .chip.red {
+            background: #ffcdd2;
+            color: #b71c1c;
+        }
     </style>
 </head>
 
@@ -114,15 +137,6 @@
 <h2>📦 LeafScan Export</h2>
 
 <div class="card">
-
-    <div class="toggle-group">
-        <div id="modeFull" class="toggle active" onclick="setMode('full')">
-            Full Dataset
-        </div>
-        <div id="modeIndex" class="toggle" onclick="setMode('index')">
-            Results Only
-        </div>
-    </div>
 
     <div class="field">
         <label>Collector Name</label>
@@ -134,8 +148,28 @@
         <input type="number" id="lastXFields" placeholder="Optional">
     </div>
 
+    <!-- MODE TOGGLE -->
+    <div class="toggle-group">
+        <div id="modeFull" class="toggle active" onclick="setMode('full')">
+            Full Dataset
+        </div>
+        <div id="modeIndex" class="toggle" onclick="setMode('index')">
+            Results Only
+        </div>
+    </div>
+
+    <!-- ACTION TOGGLE -->
+    <div class="toggle-group">
+        <div id="actionGenerate" class="toggle active" onclick="setAction('generate')">
+            Generate New
+        </div>
+        <div id="actionLatest" class="toggle blue" onclick="setAction('latest')">
+            Download Latest
+        </div>
+    </div>
+
     <button id="exportBtn" onclick="runExport()">
-        Export
+        Download
     </button>
 
     <div id="status" class="status"></div>
@@ -143,18 +177,27 @@
 </div>
 
 <script>
-let exportMode = "full";
+let exportMode = "full";     // full | index
+let actionMode = "generate"; // generate | latest
 
 function setMode(mode) {
     exportMode = mode;
 
-    document.getElementById("modeFull").classList.toggle("active", mode === "full");
-    document.getElementById("modeIndex").classList.toggle("active", mode === "index");
+    document.getElementById("modeFull")
+        .classList.toggle("active", mode === "full");
 
-    const btn = document.getElementById("exportBtn");
-    btn.textContent = mode === "full"
-        ? "Download Full Dataset"
-        : "Download Results";
+    document.getElementById("modeIndex")
+        .classList.toggle("active", mode === "index");
+}
+
+function setAction(mode) {
+    actionMode = mode;
+
+    document.getElementById("actionGenerate")
+        .classList.toggle("active", mode === "generate");
+
+    document.getElementById("actionLatest")
+        .classList.toggle("active", mode === "latest");
 }
 
 async function runExport() {
@@ -166,28 +209,34 @@ async function runExport() {
 
     btn.disabled = true;
 
-    const label = exportMode === "full"
-        ? "Preparing full dataset export..."
-        : "Preparing results index...";
-
-    status.innerHTML = `<span class="chip blue">${label}</span>`;
+    status.innerHTML = actionMode === "latest"
+        ? `<span class="chip blue">Fetching latest...</span>`
+        : `<span class="chip blue">Preparing export...</span>`;
 
     try {
-        const response = await fetch("/exports/download", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                mode: exportMode,
-                collector_name: collectorName,
-                last_x_fields: lastXFields
-            })
-        });
+        let response;
+
+        if (actionMode === "latest") {
+            response = await fetch(`/exports/download/latest?mode=${exportMode}`);
+        } else {
+            response = await fetch("/exports/download", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    mode: exportMode,
+                    collector_name: collectorName,
+                    last_x_fields: lastXFields
+                })
+            });
+        }
 
         if (!response.ok) {
             throw new Error("Export failed");
         }
+
+        status.innerHTML = `<span class="chip blue">Packaging download...</span>`;
 
         const blob = await response.blob();
 
@@ -195,7 +244,6 @@ async function runExport() {
 
         const a = document.createElement("a");
         a.href = url;
-
         a.download = exportMode === "full"
             ? "leafscan_export.zip"
             : "leafscan_results.csv";
