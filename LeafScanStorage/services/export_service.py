@@ -10,7 +10,7 @@ from utils.manifest_helpers import collect_field_manifests
 from utils.export_helpers import apply_export_filters
 
 PARAM_KEYS = [
-    "leaf_number",
+    "leafNumber",
     "original_area",
     "simulated_area",
 ]
@@ -365,8 +365,8 @@ def rebuild_exports(
             "status",
         ]
 
-        param_columns = [f"param_{k}" for k in PARAM_KEYS]
-        result_columns = [f"result_{k}" for k in RESULT_KEYS]
+        param_columns = [k for k in PARAM_KEYS]
+        result_columns = [k for k in RESULT_KEYS]
 
         context_columns = [
             "device_id",
