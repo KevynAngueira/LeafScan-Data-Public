@@ -9,6 +9,18 @@ from tempfile import TemporaryDirectory
 from utils.manifest_helpers import collect_field_manifests
 from utils.export_helpers import apply_export_filters
 
+PARAM_KEYS = [
+    "leaf_number",
+    "original_area",
+    "simulated_area",
+]
+
+RESULT_KEYS = [
+    "leaf_matching_defo_result",
+    "area_comp_defo_result",
+    "area_direct_defo_result",
+]
+
 
 # -----------------------------
 # Helpers
@@ -103,6 +115,11 @@ def copy_latest_artifacts(entity_dir: Path, export_leaf_dir: Path):
 
     return copied_paths
 
+def extract_values(source: dict, keys: list):
+    if not source:
+        return [None] * len(keys)
+
+    return [source.get(k) for k in keys]
 
 # -----------------------------
 # Export Logic
@@ -128,24 +145,53 @@ def export_leaf(
         leaf_export_dir
     )
 
+    defol_path = latest_artifact_file(leaf_dir, "defoliation")
+    if defol_path:
+        defol_json = load_json(defol_path)
+        params = defol_json.get("params", {})
+        results = defol_json.get("results", {})
+    else:
+        defol_json, params, results = {}, {}, {}
+
     writer = context["writer"]
 
-    writer.writerow([
+    row = [
+        # IDs
         context["field_id"],
         context["field_name"],
         context["plant_id"],
         context["plant_name"],
         leaf_id,
         leaf_index,
+    ]
+
+    # status
+    row += [
+        defol_json.get("status"),
+    ]
+
+    # params + results (early now)
+    row += extract_values(params, PARAM_KEYS)
+    row += extract_values(results, RESULT_KEYS)
+
+    
+    # context metadata
+    row += [
         context.get("device_id"),
         context.get("collector_id"),
         context.get("collector_name"),
         context.get("request_timestamp"),
         context.get("field_last_updated"),
+    ]
+
+    # artifact paths last
+    row += [
         copied_paths.get("video"),
         copied_paths.get("defoliation"),
         copied_paths.get("reconstruction"),
-    ])
+    ]
+
+    writer.writerow(row)
 
 def export_plant(
     objects_dir,
@@ -306,22 +352,46 @@ def rebuild_exports(
         csv_file = open(csv_path, "w", newline="")
         writer = csv.writer(csv_file)
 
-        writer.writerow([
+        base_id_columns = [
             "field_id",
             "field_name",
             "plant_id",
             "plant_name",
             "leaf_id",
             "leaf_index",
+        ]
+
+        status_columns = [
+            "status",
+        ]
+
+        param_columns = [f"param_{k}" for k in PARAM_KEYS]
+        result_columns = [f"result_{k}" for k in RESULT_KEYS]
+
+        context_columns = [
             "device_id",
             "collector_id",
             "collector_name",
             "request_timestamp",
             "field_last_updated",
+        ]
+
+        artifact_columns = [
             "video_path",
             "defoliation_path",
-            "reconstruction_path"
-        ])
+            "reconstruction_path",
+        ]
+
+        header = (
+            base_id_columns
+            + status_columns
+            + param_columns
+            + result_columns
+            + context_columns
+            + artifact_columns
+        )
+
+        writer.writerow(header)
 
         root_context = {
             "writer": writer
