@@ -1,5 +1,5 @@
 import json
-from flask import Blueprint, jsonify, render_template_string
+from flask import Blueprint, jsonify, render_template
 
 from core.ArtifactIndex import get_artifact_index
 from modelRetraining.TrainingDatasetManager import TrainingDatasetManager
@@ -8,7 +8,7 @@ training_bp = Blueprint("training", __name__)
 
 @training_bp.route("/training/dashboard", methods=["GET"])
 def training_dashboard():
-    return render_template_string("retraining_page.html")
+    return render_template("retraining_page.html")
 
 @training_bp.route("/training/debug/full", methods=["GET"])
 def debug_full():
