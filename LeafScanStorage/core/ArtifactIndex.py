@@ -155,39 +155,39 @@ class ArtifactIndex:
 
         with self.conn:
             self.conn.execute("""
-                INSERT INTO artifacts (
-                    level,
-                    entry_id,
-                    artifact,
-                    latest_version,
-                    full_checksum,
-                    data_checksum,
-                    defoliation,
-                    is_healthy,
-                    received_at,
-                    artifact_dir,
-                )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(entry_id, artifact)
-                DO UPDATE SET
-                    latest_version=excluded.latest_version,
-                    full_checksum=excluded.full_checksum,
-                    data_checksum=excluded.data_checksum,
-                    defoliation=excluded.defoliation,
-                    is_healthy=COALESCE(excluded.is_healthy, artifacts.is_healthy),
-                    received_at=excluded.received_at,
-                    artifact_dir=excluded.artifact_dir,
-            """, (
+            INSERT INTO artifacts (
                 level,
                 entry_id,
                 artifact,
-                version,
+                latest_version,
                 full_checksum,
                 data_checksum,
                 defoliation,
-                received_at,
-                artifact_dir,
                 is_healthy,
+                received_at,
+                artifact_dir
+            )
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(entry_id, artifact)
+            DO UPDATE SET
+                latest_version=excluded.latest_version,
+                full_checksum=excluded.full_checksum,
+                data_checksum=excluded.data_checksum,
+                defoliation=excluded.defoliation,
+                is_healthy=COALESCE(excluded.is_healthy, artifacts.is_healthy),
+                received_at=excluded.received_at,
+                artifact_dir=excluded.artifact_dir
+            """, (
+            level,
+            entry_id,
+            artifact,
+            version,
+            full_checksum,
+            data_checksum,
+            defoliation,
+            is_healthy,     # <-- also fix ordering (see below)
+            received_at,
+            artifact_dir,
             ))
     
     def dump_all(self, limit: int = 50):
