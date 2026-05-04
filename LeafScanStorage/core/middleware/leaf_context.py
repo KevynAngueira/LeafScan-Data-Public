@@ -2,7 +2,7 @@ import json
 from flask import g, request
 
 DEFAULT_ENV = "dev"
-DEFAULT_HEALTH = False
+DEFAULT_HEALTH = None
 
 def normalize_bool(val, default=False):
     if isinstance(val, bool):
@@ -32,9 +32,7 @@ def storage_context_middleware():
         env = DEFAULT_ENV
 
     # Normalize storage env
-    artifact_metadata = config.get("artifact_metadata", {})
-    health = normalize_bool(artifact_metadata.get("is_healthy", DEFAULT_HEALTH), DEFAULT_HEALTH)
-    artifact_family = artifact_metadata.get("artifact_family", DEFAULT_HEALTH)
+    health = normalize_bool(config.get("is_healthy", DEFAULT_HEALTH), DEFAULT_HEALTH)
 
     # Store in flask context
     g.storage_env = env
