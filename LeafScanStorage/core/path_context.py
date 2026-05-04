@@ -1,5 +1,6 @@
 import json
 from flask import request
+from core.PathConfig import DEV_DIR, PROD_DIR
 
 DEFAULT_ENV = "dev"
 
@@ -12,8 +13,11 @@ def normalize_env(env):
 
     return env
 
+def resolve_base_dir():
+    env = resolve_path_storage_env()
+    return (DEV_DIR if env == "dev" else PROD_DIR)
 
-def resolve_export_storage_env():
+def resolve_path_storage_env():
     """
     Priority:
     1. JSON body

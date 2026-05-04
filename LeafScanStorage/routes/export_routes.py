@@ -9,7 +9,7 @@ from core.PathConfig import (
     OBJECTS_SUBDIR
 )
 
-from core.export_context import resolve_export_storage_env
+from core.path_context import resolve_path_storage_env
 from services.export_service import rebuild_exports
 
 
@@ -17,13 +17,13 @@ export_bp = Blueprint("exports", __name__)
 
 
 @export_bp.route("/exports/page", methods=["GET"])
-def export_ui():
+def export_dashboard():
     return render_template("exports_page.html")
 
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
     try:
-        storage_env = resolve_export_storage_env()
+        storage_env = resolve_path_storage_env()
 
         body = request.get_json(silent=True) or {}
         filters = body.get("filters", [])
@@ -54,7 +54,7 @@ def prepare_exports():
 @export_bp.route("/exports/download", methods=["POST"])
 def export_download():
     try:
-        storage_env = resolve_export_storage_env()
+        storage_env = resolve_path_storage_env()
         body = request.get_json(silent=True) or {}
 
         collector_name = body.get("collector_name")

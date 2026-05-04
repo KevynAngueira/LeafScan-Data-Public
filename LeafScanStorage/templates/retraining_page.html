@@ -1,0 +1,29 @@
+<html>
+<head>
+    <title>Training Dataset Dashboard</title>
+    <style>
+        body { font-family: Arial; margin: 30px; }
+        button { margin: 5px; padding: 10px; }
+        pre { background: #111; color: #0f0; padding: 10px; }
+    </style>
+</head>
+<body>
+
+    <h2>Training Dataset Control Panel</h2>
+
+    <button onclick="call('/training/debug/full')">Preview Full</button>
+    <button onclick="call('/training/debug/append')">Build Append</button>
+
+    <pre id="out"></pre>
+
+    <script>
+        async function call(url) {
+            const res = await fetch(url);
+            const data = await res.json();
+            document.getElementById('out').innerText =
+                JSON.stringify(data, null, 2);
+        }
+    </script>
+
+</body>
+</html>
