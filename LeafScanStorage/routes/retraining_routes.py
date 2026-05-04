@@ -1,5 +1,5 @@
 import json
-from flask import Blueprint, jsonify, render_template
+from flask import Blueprint, jsonify, render_template, request
 
 from core.ArtifactIndex import get_artifact_index
 from modelRetraining.TrainingDatasetManager import TrainingDatasetManager
@@ -112,4 +112,69 @@ def debug_append():
     return jsonify({
         "file": latest.name,
         "rows": rows
+    })
+
+@training_bp.route("/training/debug/sqlite/raw", methods=["GET"])
+def debug_sqlite_raw():
+    index = get_artifact_index()
+    conn = index.conn
+
+    limit = int(request.args.get("limit", 50))
+
+    rows = conn.execute("""
+        SELECT level, entry_id, artifact, latest_version,
+               is_healthy, defoliation, received_at
+        FROM artifacts
+        ORDER BY received_at DESC
+        LIMIT ?
+    """, (limit,)).fetchall()
+
+    return jsonify({
+        "count": len(rows),
+        "rows": [dict(r) for r in rows]
+    })
+
+@training_bp.route("/training/debug/sqlite/training", methods=["GET"])
+def debug_sqlite_training():
+    index = get_artifact_index()
+    conn = index.conn
+
+    rows = conn.execute("""
+        SELECT level, entry_id, artifact, latest_version,
+               is_healthy
+        FROM artifacts
+        WHERE is_healthy = 1
+    """).fetchall()
+
+    return jsonify({
+        "count": len(rows),
+        "rows": [dict(r) for r in rows[:50]]
+    })
+
+@training_bp.route("/training/debug/sqlite/summary", methods=["GET"])
+def debug_sqlite_summary():
+    index = get_artifact_index()
+    conn = index.conn
+
+    total = conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0]
+
+    healthy = conn.execute("""
+        SELECT COUNT(*) FROM artifacts WHERE is_healthy = 1
+    """).fetchone()[0]
+
+    null_health = conn.execute("""
+        SELECT COUNT(*) FROM artifacts WHERE is_healthy IS NULL
+    """).fetchone()[0]
+
+    by_level = conn.execute("""
+        SELECT level, COUNT(*) as count
+        FROM artifacts
+        GROUP BY level
+    """).fetchall()
+
+    return jsonify({
+        "total_rows": total,
+        "healthy_rows": healthy,
+        "null_is_healthy": null_health,
+        "by_level": [dict(r) for r in by_level]
     })
