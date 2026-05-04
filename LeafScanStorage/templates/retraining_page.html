@@ -3,27 +3,51 @@
     <title>Training Dataset Dashboard</title>
     <style>
         body { font-family: Arial; margin: 30px; }
-        button { margin: 5px; padding: 10px; }
-        pre { background: #111; color: #0f0; padding: 10px; }
+        button {
+            margin: 6px;
+            padding: 10px;
+            cursor: pointer;
+        }
+        pre {
+            background: #111;
+            color: #0f0;
+            padding: 12px;
+            height: 500px;
+            overflow: auto;
+        }
     </style>
 </head>
 <body>
 
-    <h2>Training Dataset Control Panel</h2>
+<h2>Dataset Control Panel</h2>
 
-    <button onclick="call('/training/debug/full')">Preview Full</button>
-    <button onclick="call('/training/debug/append')">Build Append</button>
+<button onclick="call('/training/build/full', 'POST')">
+    Build Full Dataset
+</button>
 
-    <pre id="out"></pre>
+<button onclick="call('/training/build/append', 'POST')">
+    Build Append Dataset
+</button>
 
-    <script>
-        async function call(url) {
-            const res = await fetch(url);
-            const data = await res.json();
-            document.getElementById('out').innerText =
-                JSON.stringify(data, null, 2);
-        }
-    </script>
+<button onclick="call('/training/debug/full')">
+    Preview Full
+</button>
+
+<button onclick="call('/training/debug/append')">
+    Preview Append
+</button>
+
+<pre id="out"></pre>
+
+<script>
+async function call(url, method="GET") {
+    const res = await fetch(url, { method });
+    const data = await res.json();
+
+    document.getElementById('out').innerText =
+        JSON.stringify(data, null, 2);
+}
+</script>
 
 </body>
 </html>

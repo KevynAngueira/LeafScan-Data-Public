@@ -15,10 +15,17 @@ from services.export_service import rebuild_exports
 
 export_bp = Blueprint("exports", __name__)
 
+# -------------------------------------------------
+# EXPORTS DASHBOARD
+# -------------------------------------------------
 
 @export_bp.route("/exports/page", methods=["GET"])
 def export_dashboard():
     return render_template("exports_page.html")
+
+# -------------------------------------------------
+# PREPARE EXPORTS
+# -------------------------------------------------
 
 @export_bp.route("/exports/prepare", methods=["POST"])
 def prepare_exports():
@@ -50,6 +57,10 @@ def prepare_exports():
             "message": str(e)
         }), 500
 
+
+# -------------------------------------------------
+# DOWNLOAD EXPORTS
+# -------------------------------------------------
 
 @export_bp.route("/exports/download", methods=["POST"])
 def export_download():
