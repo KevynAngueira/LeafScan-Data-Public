@@ -1,7 +1,7 @@
 import json
 from flask import g, request
 
-DEFAULT_ENV = "prod"
+DEFAULT_ENV = "dev"
 DEFAULT_HEALTH = False
 
 def normalize_bool(val, default=False):
