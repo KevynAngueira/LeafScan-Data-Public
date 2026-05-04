@@ -16,6 +16,7 @@ from core.storage_helpers import (
     sha256_file
 )
 
+from core.leaf_context import get_is_healthy
 from core.PathConfig import DEV_DIR, OBJECTS_SUBDIR
 
 storage_bp = Blueprint("storage", __name__)
@@ -131,6 +132,8 @@ def upload_inference_object():
         data_checksum=data_checksum,
         artifact_dir=str(artifact_root),
         received_at=time.time(),
+        defoliation=None,
+        is_healthy=get_is_healthy()
     )
 
     return {

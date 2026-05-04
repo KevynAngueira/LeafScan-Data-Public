@@ -88,8 +88,18 @@ def _init_schema(conn):
             PRIMARY KEY (entry_id, artifact)
         )
     """)
+
+    _safe_add_column(conn, "artifacts", "defoliation", "REAL")
+    _safe_add_column(conn, "artifacts", "is_healthy", "BOOLEAN")
+
     conn.commit()
 
+def _safe_add_column(conn, table, column, col_type):
+    cur = conn.execute(f"PRAGMA table_info({table})")
+    cols = {row["name"] for row in cur.fetchall()}
+
+    if column not in cols:
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}")
 
 class ArtifactIndex:
     def __init__(self, conn: sqlite3.Connection):
@@ -99,6 +109,22 @@ class ArtifactIndex:
     # Query helpers
     # -------------------------
 
+    def _row_to_dict(self, row):
+        d = dict(row)
+
+        return {
+            "level": d.get("level"),
+            "entry_id": d.get("entry_id"),
+            "artifact": d.get("artifact"),
+            "latest_version": d.get("latest_version"),
+            "full_checksum": d.get("full_checksum"),
+            "data_checksum": d.get("data_checksum"),
+            "defoliation": d.get("defoliation"),
+            "is_healthy": d.get("is_healthy"),
+            "received_at": d.get("received_at"),
+            "artifact_dir": d.get("artifact_dir"),
+        }
+
     def get_latest(self, key):
         level, entry_id, artifact = key
         cur = self.conn.execute(
@@ -106,7 +132,7 @@ class ArtifactIndex:
             (level, entry_id, artifact),
         )
         row = cur.fetchone()
-        return dict(row) if row else None
+        return self._row_to_dict(row) if row else None
 
     # -------------------------
     # Updates
@@ -123,6 +149,7 @@ class ArtifactIndex:
         artifact_dir: str,
         received_at: float | None = None,
         defoliation: float | None = None,
+        is_healthy=None, 
     ):
         received_at = received_at or time.time()
 
@@ -136,18 +163,20 @@ class ArtifactIndex:
                     full_checksum,
                     data_checksum,
                     defoliation,
+                    is_healthy,
                     received_at,
-                    artifact_dir
+                    artifact_dir,
                 )
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(entry_id, artifact)
                 DO UPDATE SET
                     latest_version=excluded.latest_version,
                     full_checksum=excluded.full_checksum,
                     data_checksum=excluded.data_checksum,
                     defoliation=excluded.defoliation,
+                    is_healthy=COALESCE(excluded.is_healthy, artifacts.is_healthy),
                     received_at=excluded.received_at,
-                    artifact_dir=excluded.artifact_dir
+                    artifact_dir=excluded.artifact_dir,
             """, (
                 level,
                 entry_id,
@@ -158,6 +187,7 @@ class ArtifactIndex:
                 defoliation,
                 received_at,
                 artifact_dir,
+                is_healthy,
             ))
     
     def dump_all(self, limit: int = 50):

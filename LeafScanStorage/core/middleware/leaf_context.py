@@ -32,7 +32,9 @@ def storage_context_middleware():
         env = DEFAULT_ENV
 
     # Normalize storage env
-    health = normalize_bool(config.get("is_healthy", DEFAULT_HEALTH), DEFAULT_HEALTH)
+    artifact_metadata = config.get("artifact_metadata", {})
+    health = normalize_bool(artifact_metadata.get("is_healthy", DEFAULT_HEALTH), DEFAULT_HEALTH)
+    artifact_family = artifact_metadata.get("artifact_family", DEFAULT_HEALTH)
 
     # Store in flask context
     g.storage_env = env
