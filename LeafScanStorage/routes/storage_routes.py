@@ -78,6 +78,14 @@ def upload_inference_object():
     if not all([level, entry_id, artifact, ext]):
         abort(400, "Missing required headers")
 
+    print("\n=== UPLOAD CALLED ===")
+    print({
+        "level": level,
+        "entry_id": entry_id,
+        "artifact": artifact,
+        "ext": ext
+    })
+
     artifact_root = base_path(level, entry_id, artifact)
     artifact_root.mkdir(parents=True, exist_ok=True)
 
@@ -106,7 +114,18 @@ def upload_inference_object():
     key = (level, entry_id, artifact)
     existing = index.get_latest(key)
 
+    if existing:
+        print("Existing entry found:")
+        print(existing)
+
+    print("Checksums:")
+    print({
+        "full_checksum": full_checksum,
+        "data_checksum": data_checksum
+    })
+
     if existing and existing["data_checksum"] == data_checksum:
+        print("UPLOAD IGNORED (same checksum)")
         tmp_path.unlink(missing_ok=True)
 
         return {
@@ -123,6 +142,12 @@ def upload_inference_object():
     tmp_path.rename(final_path)
     shutil.copyfile(final_path, latest_file)
 
+    print("STORING NEW VERSION:")
+    print({
+        "new_version": new_version,
+        "is_healthy": get_is_healthy()
+    })
+
     index.update_latest(
         level=level,
         entry_id=entry_id,
@@ -135,6 +160,12 @@ def upload_inference_object():
         defoliation=None,
         is_healthy=get_is_healthy()
     )
+
+    row = index.get_latest((level, entry_id, artifact))
+    print("POST-WRITE SQLITE ROW:")
+    print(row)
+
+    print("SQLITE UPDATED")
 
     return {
         "status": "stored",

@@ -185,7 +185,7 @@ class ArtifactIndex:
             full_checksum,
             data_checksum,
             defoliation,
-            is_healthy,     # <-- also fix ordering (see below)
+            is_healthy, 
             received_at,
             artifact_dir,
             ))
