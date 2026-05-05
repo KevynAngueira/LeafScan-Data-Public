@@ -8,6 +8,11 @@ ENV PYTHONUNBUFFERED=1
 WORKDIR /app
 
 # -----------------------------
+# Environment Variables
+# -----------------------------
+ENV LEAFSCAN_ENV=prod
+
+# -----------------------------
 # System deps (git required!)
 # -----------------------------
 RUN apt-get update \

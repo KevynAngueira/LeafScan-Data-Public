@@ -1,7 +1,13 @@
+import os
 from pathlib import Path
 
-BASE_DIR = Path("/volume/leafscan")  # CephFS mount
-#BASE_DIR = Path("/tmp/leafscan-data")  # Local mount
+
+ENV = os.getenv("LEAFSCAN_ENV", "local")
+
+if ENV == "prod":
+    BASE_DIR = Path("/volume/leafscan")  # CephFS mount
+else:
+    BASE_DIR = Path("/tmp/leafscan-data")  # Local mount
 
 PROD_DIR = BASE_DIR / "prod"
 DEV_DIR = BASE_DIR / "dev"
