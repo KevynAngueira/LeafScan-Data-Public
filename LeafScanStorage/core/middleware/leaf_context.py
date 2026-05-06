@@ -2,7 +2,7 @@ import json
 from flask import g, request
 
 DEFAULT_ENV = "dev"
-DEFAULT_HEALTH = None
+DEFAULT_HEALTH = 0
 
 def normalize_bool(val, default=None):
     if isinstance(val, bool):

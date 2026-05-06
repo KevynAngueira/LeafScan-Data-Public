@@ -1,22 +1,35 @@
 import json
 import hashlib
 
-def compute_data_checksum(raw_bytes: bytes, isInference=True) -> str:
+EXCLUDE_KEYS = {
+    "last_updated",
+    "request_timestamp",
+}
+
+def strip_noise(obj, exclude_keys):
+    if isinstance(obj, dict):
+        cleaned = {}
+        for k, v in obj.items():
+            if k in exclude_keys:
+                continue
+
+            cleaned[k] = strip_noise(v, exclude_keys)
+
+        return cleaned
+
+    elif isinstance(obj, list):
+        return [strip_noise(v, exclude_keys) for v in obj]
+
+    else:
+        return obj
+    
+def compute_data_checksum(raw_bytes: bytes) -> str:
     obj = json.loads(raw_bytes)
 
-    if isInference:
-        core = {
-            "params": obj.get("params"),
-            "results": obj.get("results"),
-        }
-    else:
-        core = {
-            "id": obj.get("id"),
-            "children": obj.get("plants", obj.get("leaves")),
-        }
+    cleaned = strip_noise(obj, EXCLUDE_KEYS)
 
     canonical = json.dumps(
-        core,
+        cleaned,
         sort_keys=True,
         separators=(",", ":")
     ).encode("utf-8")
