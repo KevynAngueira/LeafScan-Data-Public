@@ -21,21 +21,8 @@
 
 <h2>Dataset Control Panel</h2>
 
-<button onclick="call('/training/build/full', 'POST')">
-    Build Full Dataset
-</button>
 
-<button onclick="call('/training/build/append', 'POST')">
-    Build Append Dataset
-</button>
-
-<button onclick="call('/training/debug/full')">
-    Preview Full
-</button>
-
-<button onclick="call('/training/debug/append')">
-    Preview Append
-</button>
+<h3>Storage Step</h3>
 
 <button onclick="call('/training/debug/sqlite/raw')">
     View SQLite Raw
@@ -47,6 +34,47 @@
 
 <button onclick="call('/training/debug/sqlite/summary')">
     SQLite Summary
+</button>
+
+
+<h3>Curation Step</h3>
+
+<button onclick="call('/curation/build/full', 'POST')">
+    Build Curation FULL
+</button>
+
+<button onclick="call('/curation/build/append', 'POST')">
+    Build Curation APPEND
+</button>
+
+<button onclick="call('/curation/debug')">
+    View Curation
+</button>
+
+<button onclick="call('/curation/approve_all', 'POST')">
+    Accept All (Approve)
+</button>
+
+
+<h3>Model Step</h3>
+
+<button onclick="call('/training/build', 'POST')">
+    Build Model Dataset
+</button>
+
+<button onclick="call('/training/debug/model')">
+    Preview Model Dataset
+</button>
+
+<button onclick="call('/curation/status')">
+    Curation Status
+</button>
+
+
+<h3>Reset</h3>
+
+<button onclick="call('/training/reset/all', 'POST')">
+    Reset All
 </button>
 
 <pre id="out"></pre>

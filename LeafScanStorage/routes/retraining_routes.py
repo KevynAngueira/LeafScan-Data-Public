@@ -3,6 +3,8 @@ from flask import Blueprint, jsonify, render_template, request
 
 from core.ArtifactIndex import get_artifact_index
 from modelRetraining.TrainingDatasetManager import TrainingDatasetManager
+from modelRetraining.CurationIndexManager import get_curation_index, reset_curation_index
+
 
 training_bp = Blueprint("training", __name__)
 
@@ -49,6 +51,94 @@ def build_append():
             "status": "error",
             "message": str(e)
         }), 400
+    
+# -------------------------------------------------
+# BUILD CURATION DATASET
+# -------------------------------------------------
+
+@training_bp.route("/curation/build/full", methods=["POST"])
+def build_curation_full():
+    index = get_artifact_index()
+    conn = index.conn
+
+    rows = conn.execute("""
+        SELECT entry_id, artifact, data_checksum
+        FROM artifacts
+        WHERE is_healthy = 1
+    """).fetchall()
+
+    cur = get_curation_index()
+    full_version = cur.rebuild_from_artifacts(rows)
+
+    return jsonify({
+        "status": "ok",
+        "full_version": full_version,
+        "rows": len(rows)
+    })
+
+@training_bp.route("/curation/build/append", methods=["POST"])
+def build_curation_append():
+    index = get_artifact_index()
+    conn = index.conn
+
+    rows = conn.execute("""
+        SELECT entry_id, artifact, data_checksum
+        FROM artifacts
+        WHERE is_healthy = 1
+    """).fetchall()
+
+    cur = get_curation_index()
+    full_version, append_version = cur.append_new(rows)
+
+    return jsonify({
+        "status": "ok",
+        "full_version": full_version,
+        "append_version": append_version,
+        "rows_processed": len(rows)
+    })
+
+@training_bp.route("/curation/approve_all", methods=["POST"])
+def approve_all():
+    cur = get_curation_index()
+    cur.approve_all()
+
+    return jsonify({"status": "all approved"})
+
+@training_bp.route("/training/reset/all", methods=["POST"])
+def reset_all():
+    reset_curation_index()
+
+    mgr = TrainingDatasetManager(get_artifact_index())
+
+    # delete JSONL datasets
+    for f in mgr.full_dir.glob("*"):
+        f.unlink()
+
+    for f in mgr.append_dir.glob("*"):
+        f.unlink()
+
+    return jsonify({"status": "reset complete"})
+
+@training_bp.route("/curation/debug", methods=["GET"])
+def debug_curation():
+    cur = get_curation_index()
+    rows = cur.get_all()
+
+    return jsonify({
+        "count": len(rows),
+        "rows": rows
+    })
+
+@training_bp.route("/training/build", methods=["POST"])
+def build_model():
+    mgr = TrainingDatasetManager(get_artifact_index())
+
+    result = mgr.build_from_curation()
+
+    return jsonify({
+        "status": "ok",
+        **result
+    })
 
 # -------------------------------------------------
 # DEBUG PRINT TRAINING DATASET
@@ -112,6 +202,50 @@ def debug_append():
     return jsonify({
         "file": latest.name,
         "rows": rows
+    })
+
+@training_bp.route("/training/debug/model", methods=["GET"])
+def debug_model():
+    mgr = TrainingDatasetManager(get_artifact_index())
+
+    path = mgr.get_latest_model_file()
+
+    if not path:
+        return jsonify({
+            "status": "empty",
+            "message": "No model dataset found"
+        })
+
+    rows = []
+    with open(path) as f:
+        for i, line in enumerate(f):
+            if i >= 20:
+                break
+            rows.append(json.loads(line))
+
+    return jsonify({
+        "file": path.name,
+        "rows": rows
+    })
+
+@training_bp.route("/curation/status", methods=["GET"])
+def curation_status():
+    cur = get_curation_index()
+    conn = cur.conn
+
+    full_version = int(cur._get_meta("full_version", 0))
+    append_version = int(cur._get_meta("append_version", 0))
+
+    counts = conn.execute("""
+        SELECT status, COUNT(*) as count
+        FROM curation
+        GROUP BY status
+    """).fetchall()
+
+    return jsonify({
+        "full_version": full_version,
+        "append_version": append_version,
+        "counts": {r["status"]: r["count"] for r in counts}
     })
 
 @training_bp.route("/training/debug/sqlite/raw", methods=["GET"])

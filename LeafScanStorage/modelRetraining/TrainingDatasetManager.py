@@ -1,8 +1,8 @@
 import json
 from pathlib import Path
 
+from modelRetraining.CurationIndexManager import get_curation_index
 from core.path_context import resolve_base_dir
-
 
 DEBUG_TRAINING = True
 DEBUG_TOP_K = 20
@@ -100,6 +100,36 @@ class TrainingDatasetManager:
             return 1
 
         return max(int(f.stem.split("_a")[1]) for f in files) + 1
+    
+    def _get_curated_rows(self):
+        cur_index = get_curation_index()
+        cur_conn = cur_index.conn
+
+        curated = cur_conn.execute("""
+            SELECT entry_id, artifact, data_checksum
+            FROM curation
+            WHERE status = 'approved'
+        """).fetchall()
+
+        results = []
+
+        for c in curated:
+            row = self.conn.execute("""
+                SELECT level, entry_id, artifact, latest_version, artifact_dir
+                FROM artifacts
+                WHERE entry_id = ?
+                AND artifact = ?
+                AND data_checksum = ?
+            """, (
+                c["entry_id"],
+                c["artifact"],
+                c["data_checksum"]
+            )).fetchone()
+
+            if row:
+                results.append(row)
+
+        return results
 
     # -------------------------------------------------
     # FULL DATASET
@@ -107,11 +137,7 @@ class TrainingDatasetManager:
     def build_full_dataset(self):
         full_version = self._get_latest_full_version() + 1
 
-        rows = self.conn.execute("""
-            SELECT level, entry_id, artifact, latest_version, artifact_dir
-            FROM artifacts
-            WHERE is_healthy = 1
-        """).fetchall()
+        rows = self._get_curated_rows()
 
         path = self.full_dir / f"full_v{full_version}.jsonl"
 
@@ -214,3 +240,52 @@ class TrainingDatasetManager:
             return self.build_append_dataset()
         else:
             raise ValueError(f"Unknown mode: {mode}")
+
+
+    def build_from_curation(self):
+        cur = get_curation_index()
+
+        full_version = int(cur._get_meta("full_version", 0))
+        append_version = int(cur._get_meta("append_version", 0))
+
+        rows = self._get_curated_rows()
+
+        # decide output type
+        if append_version == 0:
+            # FULL
+            path = self.full_dir / f"full_v{full_version}.jsonl"
+        else:
+            path = self.append_dir / f"append_f{full_version}_a{append_version}.jsonl"
+
+        with open(path, "w") as f:
+            for r in rows:
+                record = {
+                    "level": r["level"],
+                    "entry_id": r["entry_id"],
+                    "artifact": r["artifact"],
+                    "version": r["latest_version"],
+                    "artifact_dir": r["artifact_dir"]
+                }
+                f.write(json.dumps(record) + "\n")
+
+        return {
+            "full_version": full_version,
+            "append_version": append_version,
+            "path": str(path)
+        }
+    
+    def get_latest_model_file(self):
+        cur = get_curation_index()
+
+        full_version = int(cur._get_meta("full_version", 0))
+        append_version = int(cur._get_meta("append_version", 0))
+
+        if full_version == 0:
+            return None
+
+        if append_version == 0:
+            path = self.full_dir / f"full_v{full_version}.jsonl"
+        else:
+            path = self.append_dir / f"append_f{full_version}_a{append_version}.jsonl"
+
+        return path if path.exists() else None
