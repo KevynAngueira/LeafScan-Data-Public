@@ -22,7 +22,7 @@ RUN apt-get update \
 # -----------------------------
 # Clone data repo
 # -----------------------------
-RUN git clone --depth 1 --branch backup-current-work \
+RUN git clone --depth 1 --branch main \
     https://github.com/KevynAngueira/LeafScan-Data.git \
     /app/LeafScanStorage
 
