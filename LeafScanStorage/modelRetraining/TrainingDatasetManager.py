@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import time
 
 from modelRetraining.CurationIndexManager import get_curation_index
 from core.path_context import resolve_base_dir
@@ -40,7 +41,7 @@ class TrainingDatasetManager:
                 "entry_id": r["entry_id"],
                 "artifact": r["artifact"],
                 "version": r["latest_version"],
-                "dir": r["artifact_dir"]
+                #"dir": r["artifact_dir"]
             })
 
         print("\nInterpretation:")
@@ -106,7 +107,7 @@ class TrainingDatasetManager:
         cur_conn = cur_index.conn
 
         curated = cur_conn.execute("""
-            SELECT entry_id, artifact, data_checksum
+            SELECT entry_id, snapshot_json, snapshot_hash, snapshot_created_at
             FROM curation
             WHERE status = 'approved'
         """).fetchall()
@@ -114,121 +115,29 @@ class TrainingDatasetManager:
         results = []
 
         for c in curated:
-            row = self.conn.execute("""
-                SELECT level, entry_id, artifact, latest_version, artifact_dir
+            snapshot = json.loads(c["snapshot_json"])
+
+            # Get shared info once
+            any_row = self.conn.execute("""
+                SELECT level, artifact_dir
                 FROM artifacts
                 WHERE entry_id = ?
-                AND artifact = ?
-                AND data_checksum = ?
-            """, (
-                c["entry_id"],
-                c["artifact"],
-                c["data_checksum"]
-            )).fetchone()
+                LIMIT 1
+            """, (c["entry_id"],)).fetchone()
 
-            if row:
-                results.append(row)
+            if not any_row:
+                continue
+
+            results.append({
+                "level": any_row["level"],
+                "entry_id": c["entry_id"],
+
+                "snapshot": snapshot,
+                "snapshot_hash": c["snapshot_hash"],
+                "snapshot_created_at": c["snapshot_created_at"]
+            })
 
         return results
-
-    # -------------------------------------------------
-    # FULL DATASET
-    # -------------------------------------------------
-    def build_full_dataset(self):
-        full_version = self._get_latest_full_version() + 1
-
-        rows = self._get_curated_rows()
-
-        path = self.full_dir / f"full_v{full_version}.jsonl"
-
-        count = 0
-        with open(path, "w") as f:
-            for r in rows:
-                record = {
-                    "level": r["level"],
-                    "entry_id": r["entry_id"],
-                    "artifact": r["artifact"],
-                    "version": r["latest_version"],
-                    "artifact_dir": r["artifact_dir"]
-                }
-                f.write(json.dumps(record) + "\n")
-                count += 1
-
-        print(f"[FULL] full_v{full_version} created with {count} rows")
-
-        self.debug_full_preview()
-
-        return full_version, path
-
-    # -------------------------------------------------
-    # LOAD EXISTING KEYS (full + append)
-    # -------------------------------------------------
-    def _load_existing_keys(self, full_version):
-        keys = set()
-
-        # load full
-        full_path = self.full_dir / f"full_v{full_version}.jsonl"
-        if full_path.exists():
-            with open(full_path) as f:
-                for line in f:
-                    r = json.loads(line)
-                    keys.add(f"{r['level']}|{r['entry_id']}|{r['artifact']}")
-
-        # load appends
-        pattern = f"append_f{full_version}_a*.jsonl"
-        for file in self.append_dir.glob(pattern):
-            with open(file) as f:
-                for line in f:
-                    r = json.loads(line)
-                    keys.add(f"{r['level']}|{r['entry_id']}|{r['artifact']}")
-
-        return keys
-
-    # -------------------------------------------------
-    # APPEND DATASET (NEW ONLY)
-    # -------------------------------------------------
-    def build_append_dataset(self):
-        full_version = self._get_latest_full_version()
-
-        if full_version == 0:
-            raise ValueError("No full dataset exists. Run full build first.")
-
-        append_version = self._get_next_append_version(full_version)
-
-        existing_keys = self._load_existing_keys(full_version)
-
-        rows = self.conn.execute("""
-            SELECT level, entry_id, artifact, latest_version, artifact_dir
-            FROM artifacts
-            WHERE is_healthy = 1
-        """).fetchall()
-
-        new_rows = []
-        for r in rows:
-            key = self._key(r)
-            if key not in existing_keys:
-                new_rows.append(r)
-
-        self._debug_print_new_rows(new_rows)
-
-        path = self.append_dir / f"append_f{full_version}_a{append_version}.jsonl"
-
-        count = 0
-        with open(path, "w") as f:
-            for r in new_rows:
-                record = {
-                    "level": r["level"],
-                    "entry_id": r["entry_id"],
-                    "artifact": r["artifact"],
-                    "version": r["latest_version"],
-                    "artifact_dir": r["artifact_dir"]
-                }
-                f.write(json.dumps(record) + "\n")
-                count += 1
-
-        print(f"[APPEND] append_f{full_version}_a{append_version} created with {count} rows")
-
-        return full_version, append_version, path
 
     # -------------------------------------------------
     # MAIN ENTRY POINT
@@ -257,14 +166,20 @@ class TrainingDatasetManager:
         else:
             path = self.append_dir / f"append_f{full_version}_a{append_version}.jsonl"
 
+        model_indexed_at = time.time()
+
         with open(path, "w") as f:
             for r in rows:
                 record = {
                     "level": r["level"],
                     "entry_id": r["entry_id"],
-                    "artifact": r["artifact"],
-                    "version": r["latest_version"],
-                    "artifact_dir": r["artifact_dir"]
+
+                    "snapshot": r["snapshot"],
+
+                    "snapshot_hash": r["snapshot_hash"],
+
+                    "snapshot_created_at": r["snapshot_created_at"],
+                    "model_indexed_at": model_indexed_at
                 }
                 f.write(json.dumps(record) + "\n")
 

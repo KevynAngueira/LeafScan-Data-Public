@@ -61,19 +61,13 @@ def build_curation_full():
     index = get_artifact_index()
     conn = index.conn
 
-    rows = conn.execute("""
-        SELECT entry_id, artifact, data_checksum
-        FROM artifacts
-        WHERE is_healthy = 1
-    """).fetchall()
-
     cur = get_curation_index()
-    full_version = cur.rebuild_from_artifacts(rows)
+    full_version, row_count = cur.rebuild_from_artifacts(conn)
 
     return jsonify({
         "status": "ok",
         "full_version": full_version,
-        "rows": len(rows)
+        "rows_processed": row_count
     })
 
 @training_bp.route("/curation/build/append", methods=["POST"])
@@ -81,20 +75,14 @@ def build_curation_append():
     index = get_artifact_index()
     conn = index.conn
 
-    rows = conn.execute("""
-        SELECT entry_id, artifact, data_checksum
-        FROM artifacts
-        WHERE is_healthy = 1
-    """).fetchall()
-
     cur = get_curation_index()
-    full_version, append_version = cur.append_new(rows)
+    full_version, append_version, row_count = cur.append_new(conn)
 
     return jsonify({
         "status": "ok",
         "full_version": full_version,
         "append_version": append_version,
-        "rows_processed": len(rows)
+        "rows_processed": row_count
     })
 
 @training_bp.route("/curation/approve_all", methods=["POST"])

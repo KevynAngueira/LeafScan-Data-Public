@@ -1,3 +1,5 @@
+import hashlib
+import json
 import sqlite3
 import time
 from pathlib import Path
@@ -45,23 +47,26 @@ def reset_curation_index():
 def _init_schema(conn):
     conn.execute("""
         CREATE TABLE IF NOT EXISTS curation (
-            entry_id TEXT,
-            artifact TEXT,
-            data_checksum TEXT,
-            status TEXT,                -- pending | approved | rejected
-            reason TEXT,
-            curated_at REAL,
-            PRIMARY KEY (entry_id, artifact)
+            entry_id TEXT PRIMARY KEY,
+
+            snapshot_json TEXT NOT NULL,
+            snapshot_hash TEXT NOT NULL,
+
+            snapshot_created_at REAL NOT NULL,
+
+            status TEXT,
+            reason TEXT
         )
     """)
+
     conn.execute("""
         CREATE TABLE IF NOT EXISTS curation_meta (
             key TEXT PRIMARY KEY,
             value TEXT
         )
     """)
-    conn.commit()
 
+    conn.commit()
 
 class CurationIndexManager:
     def __init__(self, conn):
@@ -90,52 +95,125 @@ class CurationIndexManager:
     # Build / Rebuild
     # ----------------------------------
 
-    def rebuild_from_artifacts(self, rows):
+    def rebuild_from_artifacts(self, artifact_conn):
         full_version = int(self._get_meta("full_version", 0)) + 1
+
+        # Find healthy leaves
+        leaf_rows = artifact_conn.execute("""
+            SELECT entry_id
+            FROM artifacts
+            WHERE artifact='metadata'
+            AND is_healthy=1
+        """).fetchall()
 
         with self.conn:
             self.conn.execute("DELETE FROM curation")
 
-            for r in rows:
+            for leaf in leaf_rows:
+                entry_id = leaf["entry_id"]
+
+                artifact_rows = artifact_conn.execute("""
+                    SELECT artifact, latest_version
+                    FROM artifacts
+                    WHERE entry_id=?
+                    ORDER BY artifact
+                """, (entry_id,)).fetchall()
+
+                snapshot = {
+                    r["artifact"]: r["latest_version"]
+                    for r in artifact_rows
+                }
+
+                snapshot_json = json.dumps(snapshot, sort_keys=True)
+
+                snapshot_hash = hashlib.sha256(
+                    snapshot_json.encode()
+                ).hexdigest()
+
+                snapshot_created_at = time.time()
+
                 self.conn.execute("""
                     INSERT INTO curation (
-                        entry_id, artifact, data_checksum, status, curated_at
+                        entry_id,
+                        snapshot_json,
+                        snapshot_hash,
+                        snapshot_created_at,
+                        status
                     ) VALUES (?, ?, ?, ?, ?)
                 """, (
-                    r["entry_id"],
-                    r["artifact"],
-                    r["data_checksum"],
-                    "pending",
-                    time.time()
+                    entry_id,
+                    snapshot_json,
+                    snapshot_hash,
+                    snapshot_created_at,
+                    "pending"
                 ))
 
             self._set_meta("full_version", full_version)
             self._set_meta("append_version", 0)
 
-        return full_version
-    
+        return full_version, len(leaf_rows)
+        
 
-    def append_new(self, rows):
+    def append_new(self, artifact_conn):
         full_version = int(self._get_meta("full_version", 0))
         append_version = int(self._get_meta("append_version", 0)) + 1
 
+        leaf_rows = artifact_conn.execute("""
+            SELECT entry_id
+            FROM artifacts
+            WHERE artifact='metadata'
+            AND is_healthy=1
+        """).fetchall()
+
+        inserted = 0
         with self.conn:
-            for r in rows:
+            for leaf in leaf_rows:
+                before = self.conn.total_changes
+                entry_id = leaf["entry_id"]
+
+                artifact_rows = artifact_conn.execute("""
+                    SELECT artifact, latest_version
+                    FROM artifacts
+                    WHERE entry_id=?
+                    ORDER BY artifact
+                """, (entry_id,)).fetchall()
+
+                snapshot = {
+                    r["artifact"]: r["latest_version"]
+                    for r in artifact_rows
+                }
+
+                snapshot_json = json.dumps(snapshot, sort_keys=True)
+
+                snapshot_hash = hashlib.sha256(
+                    snapshot_json.encode()
+                ).hexdigest()
+
+                snapshot_created_at = time.time()
+
                 self.conn.execute("""
                     INSERT OR IGNORE INTO curation (
-                        entry_id, artifact, data_checksum, status, curated_at
+                        entry_id,
+                        snapshot_json,
+                        snapshot_hash,
+                        snapshot_created_at,
+                        status
                     ) VALUES (?, ?, ?, ?, ?)
                 """, (
-                    r["entry_id"],
-                    r["artifact"],
-                    r["data_checksum"],
-                    "pending",
-                    time.time()
+                    entry_id,
+                    snapshot_json,
+                    snapshot_hash,
+                    snapshot_created_at,
+                    "pending"
                 ))
+
+                after = self.conn.total_changes
+                if after > before:
+                    inserted += 1
 
             self._set_meta("append_version", append_version)
 
-        return full_version, append_version
+        return full_version, append_version, inserted
 
     # ----------------------------------
     # Actions
