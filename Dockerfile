@@ -29,7 +29,7 @@ RUN git clone --depth 1 --branch main \
 # -----------------------------
 # Install dependencies
 # -----------------------------
-RUN pip install --no-cache-dir -r /app/LeafScanStorage/requirements.txt
+RUN pip install --no-cache-dir -r /app/requirements.txt
 
 # -----------------------------
 # Move into app directory
