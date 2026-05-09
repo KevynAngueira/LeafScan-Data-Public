@@ -22,7 +22,7 @@ RUN apt-get update \
 # -----------------------------
 # Clone data repo
 # -----------------------------
-RUN git clone --depth 1 --branch main \
+RUN git clone \
     https://github.com/KevynAngueira/LeafScan-Data.git \
     /app
 
@@ -34,7 +34,7 @@ RUN pip install --no-cache-dir -r /app/requirements.txt
 # -----------------------------
 # Move into app directory
 # -----------------------------
-WORKDIR /app/LeafScan-Data/LeafScanStorage
+WORKDIR /app/LeafScanStorage
 
 # Expose Flask port
 EXPOSE 8000
