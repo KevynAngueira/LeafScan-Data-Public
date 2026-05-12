@@ -127,9 +127,9 @@ def resolve_leaf(objects_dir, leaf_dir, copied_paths=None):
     defol_json = load_json(defol_path) if defol_path else {}
 
     meta_path = latest_artifact_file(leaf_dir, "metadata")
-    meat_json = load_json(meta_path) if meta_path else {}
+    meta_json = load_json(meta_path) if meta_path else {}
 
-    config = meat_json.get("config", {})
+    config = meta_json.get("config", {})
     artifact_meta = config.get("artifact_metadata", {})
     request_meta = config.get("request_metadata", {})
 
@@ -167,11 +167,14 @@ def build_index_row(context, leaf_id, leaf_index, resolved):
     row = [
         context["field_id"],
         context["field_name"],
+
         context["plant_id"],
         context["plant_name"],
-        leaf_id,
-        context["leaf_name"],
+
+        resolved.get("leaf_id") or leaf_id,
+        resolved.get("leaf_name"),
         leaf_index,
+
         resolved["status"],
     ]
 
@@ -179,11 +182,11 @@ def build_index_row(context, leaf_id, leaf_index, resolved):
     row += extract_values(results, RESULT_KEYS)
 
     row += [
-        context.get("is_healthy"),
-        context.get("device_id"),
-        context.get("collector_id"),
-        context.get("collector_name"),
-        context.get("request_timestamp"),
+        resolved.get("is_healthy"),
+        resolved.get("device_id"),
+        resolved.get("collector_id"),
+        resolved.get("collector_name"),
+        resolved.get("request_timestamp"),
         context.get("field_last_updated"),
     ]
 
