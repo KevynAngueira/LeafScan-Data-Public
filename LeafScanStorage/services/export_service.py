@@ -110,6 +110,12 @@ def extract_values(source: dict, keys: list):
         return [None] * len(keys)
     return [source.get(k) for k in keys]
 
+def extract_leaf_name(full_name: str):
+    if not full_name:
+        return None
+
+    parts = [p.strip() for p in full_name.split(">")]
+    return parts[-1] if parts else full_name
 
 # -----------------------------
 # CORE: RESOLVE LEAF DATA
@@ -120,10 +126,32 @@ def resolve_leaf(objects_dir, leaf_dir, copied_paths=None):
     defol_path = latest_artifact_file(leaf_dir, "defoliation")
     defol_json = load_json(defol_path) if defol_path else {}
 
+    meta_path = latest_artifact_file(leaf_dir, "metadata")
+    meat_json = load_json(meta_path) if meta_path else {}
+
+    config = meat_json.get("config", {})
+    artifact_meta = config.get("artifact_metadata", {})
+    request_meta = config.get("request_metadata", {})
+
+    full_leaf_name = artifact_meta.get("name")
+
     return {
         "status": defol_json.get("status"),
+
+        # Core data
         "params": defol_json.get("params", {}),
         "results": defol_json.get("results", {}),
+
+        # Request / artifact metadata
+        "request_timestamp": request_meta.get("request_timestamp"),
+        "device_id": request_meta.get("device_id"),
+        "collector_id": request_meta.get("collector_id"),
+        "collector_name": request_meta.get("collector_name"),
+
+        "leaf_id": artifact_meta.get("leaf_id"),
+        "leaf_name": extract_leaf_name(full_leaf_name),
+        "is_healthy": artifact_meta.get("is_healthy"),
+
         "last_updated": defol_json.get("last_updated"),
         "artifacts": copied_paths
     }
@@ -142,6 +170,7 @@ def build_index_row(context, leaf_id, leaf_index, resolved):
         context["plant_id"],
         context["plant_name"],
         leaf_id,
+        context["leaf_name"],
         leaf_index,
         resolved["status"],
     ]
@@ -150,6 +179,7 @@ def build_index_row(context, leaf_id, leaf_index, resolved):
     row += extract_values(results, RESULT_KEYS)
 
     row += [
+        context.get("is_healthy"),
         context.get("device_id"),
         context.get("collector_id"),
         context.get("collector_name"),
@@ -253,10 +283,6 @@ def export_field(objects_dir, field_id, export_root, context, writer, mode):
     context.update({
         "field_id": field_id,
         "field_name": field_name,
-        "device_id": meta.get("device_id"),
-        "collector_id": meta.get("collector_id"),
-        "collector_name": meta.get("collector_name"),
-        "request_timestamp": meta.get("request_timestamp"),
         "field_last_updated": manifest.get("last_updated"),
     })
 
@@ -305,9 +331,11 @@ def rebuild_exports(
             "plant_id",
             "plant_name",
             "leaf_id",
+            "leaf_name",
             "leaf_index",
             "status",
         ] + PARAM_KEYS + RESULT_KEYS + [
+            "is_healthy",
             "device_id",
             "collector_id",
             "collector_name",
