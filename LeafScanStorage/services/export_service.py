@@ -1,3 +1,4 @@
+import hashlib
 import os
 import json
 import shutil
@@ -117,6 +118,54 @@ def extract_leaf_name(full_name: str):
     parts = [p.strip() for p in full_name.split(">")]
     return parts[-1] if parts else full_name
 
+def build_collision_token(resolved: dict):
+    raw = "|".join([
+        str(resolved.get("leaf_id")),
+        str(resolved.get("collector_id")),
+        str(resolved.get("device_id")),
+        str(resolved.get("request_timestamp")),
+    ])
+
+    return hashlib.sha1(raw.encode()).hexdigest()[:4]
+
+def build_leaf_export_dir(
+    plant_export_dir: Path,
+    leaf_index: int,
+    resolved: dict
+):
+    base_name = f"Leaf_{leaf_index}"
+
+    candidate = plant_export_dir / base_name
+
+    # Normal case
+    if not candidate.exists():
+        return candidate
+
+    token = build_collision_token(resolved)
+
+    collision_candidate = (
+        plant_export_dir /
+        f"{base_name}__{token}"
+    )
+
+    # Normal collision case
+    if not collision_candidate.exists():
+        return collision_candidate
+
+    # Extremely rare fallback
+    i = 2
+
+    while True:
+        fallback = (
+            plant_export_dir /
+            f"{base_name}__{token}_{i}"
+        )
+
+        if not fallback.exists():
+            return fallback
+
+        i += 1
+
 # -----------------------------
 # CORE: RESOLVE LEAF DATA
 # -----------------------------
@@ -210,7 +259,15 @@ def export_leaf(
         return
 
     copied_paths = {}
-    leaf_export_dir = plant_export_dir / f"Leaf_{leaf_index}"
+
+    # Resolve metadata BEFORE deciding directory name
+    resolved = resolve_leaf(objects_dir, leaf_dir, copied_paths)
+
+    leaf_export_dir = build_leaf_export_dir(
+        plant_export_dir,
+        leaf_index,
+        resolved
+    )
 
     # -------------------------
     # INDEX MODE: no copying
