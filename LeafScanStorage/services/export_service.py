@@ -132,6 +132,9 @@ def build_leaf_export_dir(
     plant_export_dir: Path,
     resolved: dict
 ):
+
+    print(resolved)
+    print(resolved["leaf_name"])
     base_name = resolved["leaf_name"]
 
     candidate = plant_export_dir / base_name
