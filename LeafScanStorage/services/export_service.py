@@ -130,12 +130,10 @@ def build_collision_token(resolved: dict):
 
 def build_leaf_export_dir(
     plant_export_dir: Path,
+    leaf_index: int,
     resolved: dict
 ):
-
-    print(resolved)
-    print(resolved["leaf_name"])
-    base_name = resolved["leaf_name"]
+    base_name = f"Leaf_{leaf_index}"
 
     candidate = plant_export_dir / base_name
 
@@ -267,6 +265,7 @@ def export_leaf(
 
     leaf_export_dir = build_leaf_export_dir(
         plant_export_dir,
+        leaf_index,
         resolved
     )
 
