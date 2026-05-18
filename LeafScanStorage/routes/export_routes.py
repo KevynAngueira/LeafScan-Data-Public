@@ -1,5 +1,6 @@
 from flask import Blueprint, jsonify, send_file, render_template, request
 from pathlib import Path
+import traceback
 import tempfile
 import shutil
 
@@ -52,8 +53,10 @@ def prepare_exports():
         })
 
     except Exception as e:
+        traceback.print_exc()
         return jsonify({
             "status": "error",
+            "traceback": traceback.format_exc(),
             "message": str(e)
         }), 500
 
@@ -132,7 +135,9 @@ def export_download():
         )
 
     except Exception as e:
+        traceback.print_exc()
         return jsonify({
             "status": "error",
+            "traceback": traceback.format_exc(),
             "message": str(e)
         }), 500

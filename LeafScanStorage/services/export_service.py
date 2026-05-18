@@ -133,7 +133,8 @@ def build_leaf_export_dir(
     leaf_index: int,
     resolved: dict
 ):
-    base_name = f"Leaf_{leaf_index}"
+    base_name = resolved["leaf_name"]
+    #base_name = f"Leaf_{leaf_index}"
 
     candidate = plant_export_dir / base_name
 
@@ -169,8 +170,7 @@ def build_leaf_export_dir(
 # -----------------------------
 # CORE: RESOLVE LEAF DATA
 # -----------------------------
-def resolve_leaf(objects_dir, leaf_dir, copied_paths=None):
-    copied_paths = copied_paths or {}
+def resolve_leaf(leaf_dir):
 
     defol_path = latest_artifact_file(leaf_dir, "defoliation")
     defol_json = load_json(defol_path) if defol_path else {}
@@ -201,8 +201,7 @@ def resolve_leaf(objects_dir, leaf_dir, copied_paths=None):
         "leaf_name": extract_leaf_name(full_leaf_name),
         "is_healthy": artifact_meta.get("is_healthy"),
 
-        "last_updated": defol_json.get("last_updated"),
-        "artifacts": copied_paths
+        "last_updated": defol_json.get("last_updated")
     }
 
 
@@ -258,10 +257,8 @@ def export_leaf(
     if not leaf_dir:
         return
 
-    copied_paths = {}
-
     # Resolve metadata BEFORE deciding directory name
-    resolved = resolve_leaf(objects_dir, leaf_dir, copied_paths)
+    resolved = resolve_leaf(leaf_dir)
 
     leaf_export_dir = build_leaf_export_dir(
         plant_export_dir,
@@ -269,14 +266,12 @@ def export_leaf(
         resolved
     )
 
-    # -------------------------
-    # INDEX MODE: no copying
-    # -------------------------
+    copied_paths = {}
     if mode == "full":
         leaf_export_dir.mkdir(parents=True, exist_ok=True)
         copied_paths = copy_latest_artifacts(leaf_dir, leaf_export_dir)
 
-    resolved = resolve_leaf(objects_dir, leaf_dir, copied_paths)
+    resolved["artifacts"] = copied_paths
 
     row = build_index_row(context, leaf_id, leaf_index, resolved)
     writer.writerow(row)
