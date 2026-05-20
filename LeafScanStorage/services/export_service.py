@@ -365,6 +365,7 @@ def rebuild_exports(
     field_root = input_dir / "field"
 
     if not field_root.exists():
+        print(f"+++++++++++++++{field_root}")
         raise Exception("No field directory found")
 
     filters = filters or []
