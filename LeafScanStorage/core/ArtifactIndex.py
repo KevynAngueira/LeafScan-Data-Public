@@ -126,7 +126,22 @@ class ArtifactIndex:
         }
 
     def get_latest(self, key):
-        level, entry_id, artifact = key
+        '''
+        print("\n================ DEBUG get_latest ================")
+        print("RAW KEY:", key)
+        print("TYPE:", type(key))
+
+        if isinstance(key, (tuple, list)):
+            print("LEN:", len(key))
+            print("PARTS:", key)
+        elif isinstance(key, dict):
+            print("DICT KEYS:", list(key.keys()))
+            print("DICT VALS:", key)
+
+        print("==================================================\n")
+        '''
+        level, entry_id, artifact = key  # still let it crash if wrong
+
         cur = self.conn.execute(
             "SELECT * FROM artifacts WHERE level=? AND entry_id=? AND artifact=?",
             (level, entry_id, artifact),

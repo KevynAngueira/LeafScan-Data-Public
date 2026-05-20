@@ -1,6 +1,7 @@
 import hashlib
 import shutil
 import time
+import traceback
 
 from flask import Blueprint, request, jsonify, abort, send_file
 
@@ -104,6 +105,18 @@ def upload_inference_object():
 
     index = get_artifact_index()
     key = (level, entry_id, artifact)
+
+    '''
+    print("\n========== CALLING get_latest ==========")
+    print("KEY PASSED:", key)
+    print("TYPE:", type(key))
+    print("========================================\n")
+
+    print("\n========== CALLER STACK ==========")
+    traceback.print_stack(limit=10)
+    print("==================================\n")
+    '''
+
     existing = index.get_latest(key)
 
     if existing and existing["data_checksum"] == data_checksum:

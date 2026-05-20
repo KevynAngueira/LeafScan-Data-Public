@@ -133,7 +133,7 @@ def build_leaf_export_dir(
     leaf_index: int,
     resolved: dict
 ):
-    base_name = resolved["leaf_name"]
+    base_name = resolved["leaf_name"] or f"Leaf_{leaf_index}"
     #base_name = f"Leaf_{leaf_index}"
 
     candidate = plant_export_dir / base_name
