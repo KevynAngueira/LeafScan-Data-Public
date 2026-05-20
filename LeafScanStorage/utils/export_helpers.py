@@ -1,5 +1,5 @@
-from datetime import datetime
 
+from datetime import datetime, timezone
 
 def filter_by_collector_name(
     field_manifests,
@@ -16,17 +16,21 @@ def filter_by_collector(field_manifests, collector_id):
         if f["config"].get("meta", {}).get("collector_id") == collector_id
     ]
 
-
 def filter_last_x_fields(field_manifests, count):
+
     def parse_timestamp(field):
         ts = field["data"].get("last_updated")
 
         if not ts:
-            return datetime.min
+            return datetime.min.replace(tzinfo=timezone.utc)
 
-        return datetime.fromisoformat(
-            ts.replace("Z", "+00:00")
-        )
+        try:
+            return datetime.fromisoformat(
+                ts.replace("Z", "+00:00")
+            )
+
+        except Exception:
+            return datetime.min.replace(tzinfo=timezone.utc)
 
     sorted_fields = sorted(
         field_manifests,
